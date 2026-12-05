@@ -26,9 +26,9 @@
     const card = (p, i) => `
       <article class="post">
         ${p.image === 'none' ? '' : `<a href="article.html?p=${p.slug}" class="reveal-img img" data-cursor="arrow" style="position:relative" aria-label="${p.title}"><div class="ph ${['', 'v2', 'v3', 'v4'][i % 4]}" style="position:absolute;inset:0">${p.image && !/^asset:/.test(p.image) ? `<img src="${p.image}" alt="" onerror="this.remove()">` : ''}</div></a>`}
-        <p class="date">${p.date}</p>
-        <a class="ttl2" href="article.html?p=${p.slug}" data-cursor="hidden">${p.title}</a>
-        <p class="t-16 ex">${p.excerpt}</p>
+        <p class="date" data-cpath="posts.${i}.date">${p.date}</p>
+        <a class="ttl2" href="article.html?p=${p.slug}" data-cursor="hidden" data-cpath="posts.${i}.title">${p.title}</a>
+        <p class="t-16 ex" data-cpath="posts.${i}.excerpt">${p.excerpt}</p>
       </article>`;
     SITE.posts.forEach((p, i) => cols[i % 3].insertAdjacentHTML('beforeend', card(p, i)));
   })();

@@ -7,25 +7,25 @@
   document.querySelectorAll('[data-mail]').forEach(a => a.href = 'mailto:' + S.email);
 
   /* ---- Post card ---- */
-  window.postCard = (p, i) => `
+  window.postCard = (p, i, n = S.posts.indexOf(p)) => `
     <article class="post">
       ${p.image === 'none' ? '' : `<a href="article.html?p=${p.slug}" class="reveal-img img" data-cursor="arrow" aria-label="${p.title}"><div class="ph ${['', 'v2', 'v3', 'v4'][i % 4]}" style="position:absolute;inset:0">${p.image && !/^asset:/.test(p.image) ? `<img src="${p.image}" alt="" onerror="this.remove()">` : ''}</div></a>`}
-      <p class="date">${p.date}</p>
-      <a class="ttl2" href="article.html?p=${p.slug}" data-cursor="hidden">${p.title}</a>
-      <p class="t-16 ex">${p.excerpt}</p>
+      <p class="date" data-cpath="posts.${n}.date">${p.date}</p>
+      <a class="ttl2" href="article.html?p=${p.slug}" data-cursor="hidden" data-cpath="posts.${n}.title">${p.title}</a>
+      <p class="t-16 ex" data-cpath="posts.${n}.excerpt">${p.excerpt}</p>
     </article>`;
   const hn = document.getElementById('home-notes');
-  if (hn) hn.innerHTML = S.posts.slice(0, 2).map(postCard).join('');
+  if (hn) hn.innerHTML = S.posts.slice(0, 2).map((p, i) => postCard(p, i)).join('');
   document.querySelectorAll('.post .img').forEach(a => a.style.position = 'relative');
 
   /* ---- Let's Talk form (every string is editable via content keys) ---- */
   const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const words = (k, d) => T(k, d).split(/\s+/).filter(Boolean).map(w => `<span>${esc(w)}</span>`).join('');
+  const words = (k, d) => `<span class="wg" data-ckey="${k}">${T(k, d).split(/\s+/).filter(Boolean).map(w => `<span>${esc(w)}</span>`).join('')}</span>`;   // data-ckey: editable on the Site Editor canvas
   const opts = (k, d) => T(k, d).split('\n').map(o => o.trim()).filter(Boolean).map(o => `<option>${esc(o)}</option>`).join('');
   const ph = (k, d) => esc(T(k, d));
   const talk = document.querySelector('[data-talk]');
   if (talk) talk.innerHTML = `
-    <h2 class="t-160" data-reveal>${TH('global.form.title', 'Let’s Talk!')}</h2>
+    <h2 class="t-160" data-reveal data-ckey="global.form.title">${TH('global.form.title', 'Let’s Talk!')}</h2>
     <form class="form" data-contact novalidate>
       <div class="para">
         ${words('global.form.line1', 'Hey {name}, my name is')}<i class="brk"></i>
@@ -46,11 +46,11 @@
       <div class="para">
         ${words('global.form.line6', 'You can contact me at')}
         <input class="field w440" type="email" name="email" required placeholder="${ph('global.form.emailPlaceholder', 'Email *')}" aria-label="Email"><i class="brk"></i>
-        <span>${esc(T('global.form.signoff', '…Looking forward to your reply!'))}</span>
+        <span data-ckey="global.form.signoff">${esc(T('global.form.signoff', '…Looking forward to your reply!'))}</span>
       </div>
       <div style="display:flex;flex-direction:column;gap:24px;align-items:flex-start">
-        <p class="fine">${esc(T('global.form.fineprint', 'By submitting you agree to my Terms and Privacy Policy.'))}</p>
-        <button class="btn-a" type="submit" style="border:0;background:none;cursor:pointer">${esc(T('global.form.submit', 'Get in Touch'))}</button>
+        <p class="fine" data-ckey="global.form.fineprint">${esc(T('global.form.fineprint', 'By submitting you agree to my Terms and Privacy Policy.'))}</p>
+        <button class="btn-a" type="submit" style="border:0;background:none;cursor:pointer" data-ckey="global.form.submit">${esc(T('global.form.submit', 'Get in Touch'))}</button>
       </div>
     </form>`;
 })();

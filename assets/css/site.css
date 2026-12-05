@@ -439,7 +439,8 @@ html.intro-done .viewport .nav .logo,html.intro-done .viewport .nav .menu a,html
 .talk .r{flex:5 0 0;padding:200px 20px 160px}
 .form{margin-top:120px;display:flex;flex-direction:column;gap:80px;max-width:660px}
 .form .para{display:flex;flex-wrap:wrap;align-items:center;gap:20px 6px;font-size:20px;line-height:32px;font-weight:500}
-.form .para>span{white-space:pre}
+.form .para span{white-space:pre}
+.form .para .wg{display:contents}
 .form .brk{flex-basis:100%;height:0}
 .field{background:var(--soft);height:68px;border:0;padding:18px;font-size:20px;line-height:32px;font-weight:400;outline:none;border-bottom:2px solid transparent;transition:border-color .3s;border-radius:0;-webkit-appearance:none;appearance:none}
 .field::placeholder{color:rgba(0,0,0,.4)}

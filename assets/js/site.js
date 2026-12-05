@@ -98,16 +98,16 @@
   vp.className = 'viewport';
   vp.innerHTML = `
     <nav class="nav" aria-label="Main">
-      <section><a class="logo" href="index.html" data-cursor="hidden">${esc(S.brand || S.name + '®')}</a></section>
+      <section><a class="logo" href="index.html" data-cursor="hidden" data-cpath="brand">${esc(S.brand || S.name + '®')}</a></section>
       <section></section>
       <section><div class="menu">
-        <a href="portfolio.html" data-roll data-cursor="hidden">${esc(T('global.nav.portfolio', 'Portfolio'))}</a>
-        <a href="studio.html" data-roll data-cursor="hidden">${esc(T('global.nav.studio', 'Studio'))}</a>
-        <a href="feed.html" data-roll data-cursor="hidden">${esc(T('global.nav.feed', 'Feed'))}</a>
-        <a href="contact.html" data-roll data-cursor="hidden">${esc(T('global.nav.contact', 'Contact'))}</a>
+        <a href="portfolio.html" data-roll data-cursor="hidden" data-ckey="global.nav.portfolio">${esc(T('global.nav.portfolio', 'Portfolio'))}</a>
+        <a href="studio.html" data-roll data-cursor="hidden" data-ckey="global.nav.studio">${esc(T('global.nav.studio', 'Studio'))}</a>
+        <a href="feed.html" data-roll data-cursor="hidden" data-ckey="global.nav.feed">${esc(T('global.nav.feed', 'Feed'))}</a>
+        <a href="contact.html" data-roll data-cursor="hidden" data-ckey="global.nav.contact">${esc(T('global.nav.contact', 'Contact'))}</a>
       </div></section>
     </nav>
-    <div class="clock" aria-label="Local time"><span class="loc">${S.location}</span><span class="tm"></span></div>`;
+    <div class="clock" aria-label="Local time"><span class="loc" data-cpath="location">${S.location}</span><span class="tm"></span></div>`;
   document.body.prepend(vp);
 
   /* ---- Clock ------------------------------------------------------------- */
@@ -128,26 +128,26 @@
     foot.innerHTML = `
       <div class="name">
         <div class="row">
-          <div class="fit" data-fit><span class="fit-text"><span>${esc(T('global.footer.wordmark', '{name}®'))}</span></span></div>
-          <div class="copy">© ${S.since}-${yy}</div>
+          <div class="fit" data-fit><span class="fit-text"><span data-ckey="global.footer.wordmark">${esc(T('global.footer.wordmark', '{name}®'))}</span></span></div>
+          <div class="copy" data-cpath="since">© ${S.since}-${yy}</div>
         </div>
         <div class="blinds" aria-hidden="true">${'<div></div>'.repeat(6).replace(/<div>/g, (m, i) => m)}</div>
       </div>
       <div>
         <div class="cols">
           <div class="nl">
-            <p class="t-16 w-400">${TH('global.footer.newsletter', 'Join my newsletter for thoughts on design, engineering, and the craft in between — sent occasionally, when there’s something worth sharing.')}</p>
+            <p class="t-16 w-400" data-ckey="global.footer.newsletter">${TH('global.footer.newsletter', 'Join my newsletter for thoughts on design, engineering, and the craft in between — sent occasionally, when there’s something worth sharing.')}</p>
             <form class="nl-form" data-nl>
               <input class="field" type="email" required placeholder="${esc(T('global.footer.newsletterPlaceholder', 'Your Email Here'))}" aria-label="Email address">
               <button type="submit" aria-label="Subscribe">${ICON.arrowBold}${ICON.arrowBold}</button>
             </form>
           </div>
-          <div><p class="label">${esc(T('global.footer.socialLabel', 'Social'))}</p><div class="links">${S.socials.map(s => `<a href="${s.href}" target="_blank" rel="noopener">${s.label}</a>`).join('')}</div></div>
-          <div><p class="label">${esc(T('global.footer.legalLabel', 'Legal'))}</p><div class="links"><a href="${esc(CONTENT_LINK('global.footer.privacy', '#'))}">${esc(T('global.footer.privacy', 'Privacy Policy'))}</a><a href="${esc(CONTENT_LINK('global.footer.terms', '#'))}">${esc(T('global.footer.terms', 'Terms of Service'))}</a><a href="404.html">404</a></div></div>
+          <div><p class="label" data-ckey="global.footer.socialLabel">${esc(T('global.footer.socialLabel', 'Social'))}</p><div class="links">${S.socials.map((s, i) => `<a href="${s.href}" target="_blank" rel="noopener" data-cpath="socials.${i}.label" data-clink="socials.${i}.href">${s.label}</a>`).join('')}</div></div>
+          <div><p class="label" data-ckey="global.footer.legalLabel">${esc(T('global.footer.legalLabel', 'Legal'))}</p><div class="links"><a href="${esc(CONTENT_LINK('global.footer.privacy', '#'))}" data-href="global.footer.privacy" data-ckey="global.footer.privacy">${esc(T('global.footer.privacy', 'Privacy Policy'))}</a><a href="${esc(CONTENT_LINK('global.footer.terms', '#'))}" data-href="global.footer.terms" data-ckey="global.footer.terms">${esc(T('global.footer.terms', 'Terms of Service'))}</a><a href="404.html">404</a></div></div>
         </div>
         <div class="base">
-          <div class="l"><span class="label">${esc(T('global.footer.credit', 'Designed & built by'))}</span>&nbsp;<a href="index.html" data-roll>${S.name}</a></div>
-          <div><span class="label">© ${new Date().getFullYear()} ${esc(S.name)}. ${esc(T('global.footer.rights', 'All rights reserved.'))}</span></div>
+          <div class="l"><span class="label" data-ckey="global.footer.credit">${esc(T('global.footer.credit', 'Designed & built by'))}</span>&nbsp;<a href="index.html" data-roll data-cpath="name">${S.name}</a></div>
+          <div><span class="label" data-ckey="global.footer.rights">© ${new Date().getFullYear()} ${esc(S.name)}. ${esc(T('global.footer.rights', 'All rights reserved.'))}</span></div>
           <div></div>
         </div>
       </div>`;

@@ -107,6 +107,10 @@ details.card>summary{list-style:none;cursor:pointer;display:flex;align-items:cen
 details.card>summary::-webkit-details-marker{display:none}
 details.card>summary .n{font:700 13px var(--text);color:var(--faint);font-variant-numeric:tabular-nums;width:28px}
 details.card>summary .t{font:700 22px/1.2 var(--display);letter-spacing:-.02em;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details.card>summary .mv{display:flex;gap:4px;flex:none}
+details.card>summary .mv button{all:unset;cursor:pointer;width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font:600 15px/1 var(--text);color:var(--fg);border:1px solid var(--line)}
+details.card>summary .mv button:hover{background:var(--line)}
+details.card>summary .mv button:disabled{opacity:.3;cursor:default}
 details.card>summary .pl{width:30px;height:30px;flex:none;display:flex;align-items:center;justify-content:center}
 details.card>summary .pl svg{width:20px;height:20px;fill:var(--fg);transition:transform .35s cubic-bezier(.25,1,.5,1)}
 details.card[open]>summary .pl svg{transform:rotate(135deg)}
@@ -535,11 +539,11 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
   }
   function renderProjects() {
     const ps = state.site.projects;
-    return `<section class="sec"><h2>Projects</h2><p class="sub">Up to 6, each shown as a 3D disc. All of them spin through the homepage hero and sit flat on the Portfolio canvas (repeating across its 12 spots). Each opens its own case-study page.</p>
+    return `<section class="sec"><h2>Projects</h2><p class="sub">Up to 6, each shown as a 3D disc. All of them spin through the homepage hero and sit flat on the Portfolio canvas (repeating across its 12 spots). Each opens its own case-study page. Use the ↑ ↓ arrows to set the order: the first project is the first disc on the hero (and the About page’s featured project).</p>
       ${ps.map((p, i) => {
         const c = p.case || {};
         const cv = k => has(c, k) ? c[k] : (DEF.caseDefaults[k] ?? '');
-        return `<details class="card" ${openCards.has('p' + i) ? 'open' : ''} data-card="p${i}"><summary><span class="n">0${i + 1}</span><span class="t">${esc(p.title || 'Untitled project')}</span><span class="pl">${ICON_PLUS}</span></summary><div class="body">
+        return `<details class="card" ${openCards.has('p' + i) ? 'open' : ''} data-card="p${i}"><summary><span class="n">0${i + 1}</span><span class="t">${esc(p.title || 'Untitled project')}</span><span class="mv"><button type="button" data-pmove="${i}:-1" aria-label="Move ${esc(p.title || 'project')} up" title="Move up (earlier on the hero)" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" data-pmove="${i}:1" aria-label="Move ${esc(p.title || 'project')} down" title="Move down (later on the hero)" ${i === ps.length - 1 ? 'disabled' : ''}>↓</button></span><span class="pl">${ICON_PLUS}</span></summary><div class="body">
           ${listField(`projects.${i}.title`, 'Title', p.title, 'title')}
           ${listField(`projects.${i}.year`, 'Year', p.year)}
           ${listField(`projects.${i}.services`, 'Services', p.services, 'text', 'Separate with commas — each one gets its own line in the project hero')}
@@ -600,6 +604,18 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
      Editing
      ====================================================================== */
   const openCards = new Set();
+  // Reorder projects (= the order of the discs on the homepage hero)
+  function moveProject(i, dir) {
+    const ps = state.site.projects, j = i + dir;
+    if (j < 0 || j >= ps.length) return;
+    [ps[i], ps[j]] = [ps[j], ps[i]];
+    const oi = openCards.has('p' + i), oj = openCards.has('p' + j);
+    openCards.delete('p' + i); openCards.delete('p' + j);
+    if (oi) openCards.add('p' + j); if (oj) openCards.add('p' + i);
+    scheduleSave(); refreshCounts(); render();
+    if (canvasMounted) { syncPageSelect(); cvLoad(true); }
+  }
+  const getPath = path => path.split('.').reduce((o, k) => o == null ? o : o[isNaN(k) ? k : +k], state.site);
   function setPath(path, value) {
     const parts = path.split('.');
     let o = state.site;
@@ -653,6 +669,7 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
   main.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
+    if (d.pmove) { e.preventDefault(); const [i, dir] = d.pmove.split(':').map(Number); moveProject(i, dir); return; }
     if (d.reset) { delete state.text[d.reset]; delete state.links[d.reset]; delete state.images[d.reset]; }
     else if (d.sreset) state.site[d.sreset] = clone(DEF.site[d.sreset]);
     else if (d.imgclear) { setImage(d.imgclear, d.ipath, '', false); }
@@ -802,8 +819,9 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
     frame.style.width = cv.width + 'px'; frame.style.height = (H / s) + 'px';
     frame.style.transform = `translateX(-50%) scale(${s})`;
   }
-  async function cvLoad() {
+  async function cvLoad(keep) {
     const frame = document.getElementById('cv-frame'); if (!frame) return;
+    let y = 0; if (keep) try { y = Math.round(frame.contentWindow.scrollY) || 0; } catch (e) {}
     document.getElementById('cv-load').style.display = '';
     cvSize();
     let html;
@@ -812,7 +830,7 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
     const content = deepUrls({ site: state.site, text: Object.assign({}, state.text, { 'home.intro.loader': 'never' }), links: state.links, images: state.images });
     const json = JSON.stringify(content).replace(/</g, '\\u003c');
     let doc = html.replace(/<head>/i, `<head><base href="${siteBase}">`)
-      .replace(/<script src="assets\/js\/content\.js"><\/script>/, `<script>window.CONTENT=${json};${cv.param ? `window.PAGE_PARAM=${JSON.stringify(cv.param).replace(/</g, '\\u003c')};` : ''}<\/script>`)
+      .replace(/<script src="assets\/js\/content\.js"><\/script>/, `<script>window.CONTENT=${json};${y ? `window.CV_SCROLL=${y};` : ''}${cv.param ? `window.PAGE_PARAM=${JSON.stringify(cv.param).replace(/</g, '\\u003c')};` : ''}<\/script>`)
       .replace(/<\/body>/i, `<script>(${canvasLayer.toString()})();<\/script></body>`);
     frame.srcdoc = doc;
   }
@@ -823,14 +841,28 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
     if (kind === 'text') return has(state.text, key) ? state.text[key] : (byKey[key] ? byKey[key].default : null);
     if (kind === 'case') { const c = p.case || {}; return has(c, key) ? c[key] : (DEF.caseDefaults[key] ?? ''); }
     if (kind === 'card') return p[key] ?? '';
-    if (kind === 'post') return n[key] ?? '';
+    if (kind === 'post') return key === 'body' ? (n.body ?? DEF.articleBody ?? '') : (n[key] ?? '');
+    if (kind === 'site') { const v = getPath(key); return key === 'brand' && !v ? state.site.name + '®' : v == null ? '' : String(v); }
+    if (kind === 'more') return moreParts(p.case && p.case.more)[1][+key] ?? '';
     return null;
+  }
+  // "More sections" field: optional text before the first "## ", then one block per "## Heading"
+  function moreParts(more) {
+    const parts = String(more || '').split(/^(?=##\s)/m);
+    const pre = /^##\s/.test(parts[0] || '') ? '' : parts.shift() || '';
+    return [pre, parts.map(b => b.replace(/^##\s+/, '').trim())];
   }
   function cvSet(kind, key, value) {
     if (kind === 'text') { if (byKey[key] && value === byKey[key].default) delete state.text[key]; else state.text[key] = value; }
     else if (kind === 'case') setPath(`projects.${projIndex()}.case.${key}`, value);
     else if (kind === 'card') setPath(`projects.${projIndex()}.${key}`, value);
     else if (kind === 'post') setPath(`posts.${postIndex()}.${key}`, value);
+    else if (kind === 'site') setPath(key, value);
+    else if (kind === 'more') {
+      const i = projIndex(), [pre, blocks] = moreParts((state.site.projects[i].case || {}).more);
+      blocks[+key] = value.trim();
+      setPath(`projects.${i}.case.more`, (pre.trim() ? pre.trim() + '\n\n' : '') + blocks.filter(Boolean).map(b => '## ' + b).join('\n\n'));
+    }
     scheduleSave(); refreshCounts();
   }
   function imgSet(kind, key, ref) {
@@ -962,10 +994,19 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
     raw: cvGet,
     html: (kind, key, reveal) => { const v = cvGet(kind, key); return v == null ? null : fmt(v, reveal); },
     set: cvSet,
-    reset(kind, key) { if (kind === 'text') { delete state.text[key]; delete state.links[key]; } else cvSet(kind, key, kind === 'case' ? (DEF.caseDefaults[key] ?? '') : ''); scheduleSave(); refreshCounts(); cvLoad(); },
+    reset(kind, key) {
+      if (kind === 'text') { delete state.text[key]; delete state.links[key]; }
+      else if (kind === 'site') setPath(key, getPath(key) === undefined ? '' : (key.split('.').reduce((o, k) => o == null ? o : o[isNaN(k) ? k : +k], DEF.site) ?? ''));
+      else if (kind === 'post' && key === 'body') delete (state.site.posts[postIndex()] || {}).body;
+      else cvSet(kind, key, kind === 'case' ? (DEF.caseDefaults[key] ?? '') : '');
+      scheduleSave(); refreshCounts(); cvLoad(true);
+    },
+    reload: () => cvLoad(true),
+    projects: () => state.site.projects.map(p => p.title || p.slug),
+    moveProject,
     hide(kind, key) { cvSet(kind, key, ''); },
-    link: key => state.links[key] ?? (byKey[key] && byKey[key].href) ?? null,
-    setLink(key, url) { if (byKey[key] && url === byKey[key].href) delete state.links[key]; else state.links[key] = url; scheduleSave(); refreshCounts(); },
+    link: key => key[0] === '@' ? (getPath(key.slice(1)) ?? '') : state.links[key] ?? (byKey[key] && byKey[key].href) ?? null,
+    setLink(key, url) { if (key[0] === '@') { setPath(key.slice(1), url); scheduleSave(); refreshCounts(); return; } if (byKey[key] && url === byKey[key].href) delete state.links[key]; else state.links[key] = url; scheduleSave(); refreshCounts(); },
     async pickImage(kind, key) {
       const ref = await pickImage('Replace image');
       if (ref === null) return null;
@@ -998,6 +1039,14 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
       .cv-gt{display:flex;align-items:center;gap:4px;width:max-content;margin:120px 40px -160px auto;position:relative;z-index:5;padding:4px 4px 4px 14px;background:#111;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.2);font:600 12px/1 -apple-system,Inter,Arial,sans-serif;color:#fff;letter-spacing:0;text-transform:none}
       .cv-gt span{margin-right:8px;opacity:.75}
       .cv-gt.sec{margin:60px 40px -100px auto}
+      .cv-order{position:absolute;top:96px;left:50%;transform:translateX(-50%);margin:0;z-index:60;flex-wrap:wrap;max-width:calc(100% - 32px);justify-content:center}
+      .cv-order b{display:flex;align-items:center;font-weight:600;background:#222;border-radius:7px;padding:0 2px}
+      .cv-order b button{padding:7px 8px}
+      .cv-order i{font-style:normal;padding:7px 6px;white-space:nowrap}
+      .cv-nums{position:sticky;top:96px;margin:0 40px -46px auto;z-index:60}
+      .cv-nums input{all:unset;background:#fff;color:#111;padding:7px 9px;border-radius:6px;width:64px;cursor:text!important;font:600 12px/1.2 -apple-system,Inter,Arial,sans-serif}
+      html.cv-edit .form .para .wg{display:inline-flex;flex-wrap:wrap;gap:0 6px}
+      html.cv-edit .form .para .wg.cv-editing{display:inline-block}
       .cv-gt button{all:unset;cursor:pointer!important;padding:8px 12px;border-radius:7px;color:#fff}
       .cv-gt button:hover{background:#2c2c2c}
       .cv-gt button[aria-pressed="true"]{background:#fff;color:#111}
@@ -1008,7 +1057,7 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
       html.cv-edit .p-img.is-empty .ph{aspect-ratio:16/5;border:2px dashed #b9c4d6;border-radius:12px;display:flex;align-items:center;justify-content:center}
       html.cv-edit .p-img.is-empty .ph::after{content:'+ Add an image under this section (optional, hidden on the site until you add one)';font:600 14px/1.4 -apple-system,Inter,Arial,sans-serif;color:#5b6b85;padding:0 24px;text-align:center}
       html.cv-edit .wcard[data-disc-index]:hover{outline:3px dashed #2f6fed;outline-offset:4px;cursor:pointer!important}
-      .cv-editing{outline:2px solid #111!important;outline-offset:3px;white-space:pre-wrap!important;background:rgba(47,111,237,.07)!important;transform:none!important;opacity:1!important}
+      .cv-editing{outline:2px solid #111!important;outline-offset:3px;white-space:pre-wrap!important;text-transform:none!important;background:rgba(47,111,237,.07)!important;transform:none!important;opacity:1!important}
       .cv-editing *{transform:none!important;opacity:1!important}
       .cv-tools{position:fixed;z-index:2147483646;display:flex;align-items:center;gap:2px;padding:4px;background:#111;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.28);font:600 12px/1 -apple-system,Inter,Arial,sans-serif;letter-spacing:0;text-transform:none}
       .cv-tools button{all:unset;cursor:pointer!important;color:#fff;padding:8px 10px;border-radius:7px;white-space:nowrap}
@@ -1025,13 +1074,54 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
     }, true);
     if (!edit) return;
 
-    const TEXT = [['[data-edit]', 'text', e => e.dataset.edit], ['[data-pfield]', 'case', e => e.dataset.pfield], ['#p-title', 'card', () => 'title'], ['#p-summary', 'card', () => 'summary'], ['#p-services', 'card', () => 'services'], ['#a-title', 'post', () => 'title'], ['#a-excerpt', 'post', () => 'excerpt'], ['#a-date', 'post', () => 'date']];
+    // [selector, kind, key, reload]: reload = the site rebuilds that text (letter rolls, scattered words,
+    // paragraphs from one field…), so the page is reloaded in place after an edit
+    const R = true;
+    const SITEKEY = { name: 'name', 'name-r': 'name', role: 'role', email: 'email', copy: 'since' };
+    const TEXT = [['[data-edit]', 'text', e => e.dataset.edit], ['[data-pfield]', 'case', e => e.dataset.pfield], ['#p-title', 'card', () => 'title'], ['#p-summary', 'card', () => 'summary'], ['#p-services', 'card', () => 'services'], ['#a-title', 'post', () => 'title'], ['#a-excerpt', 'post', () => 'excerpt'], ['#a-date', 'post', () => 'date'],
+      ['.nav [data-ckey], .wg[data-ckey], [data-ckey="global.footer.wordmark"], [data-ckey="global.footer.rights"], [data-ckey="global.form.title"]', 'text', e => e.dataset.ckey, R],
+      ['[data-ckey]', 'text', e => e.dataset.ckey],
+      ['[data-cpath="name"], [data-cpath="brand"], [data-cpath="since"]', 'site', e => e.dataset.cpath, R],
+      ['[data-cpath]', 'site', e => e.dataset.cpath],
+      ['[data-site]', 'site', e => SITEKEY[e.dataset.site], R],
+      ['#scramble', 'text', () => 'home.scramble.sentence', R],
+      ['[data-timeline]', 'text', e => e.dataset.timeline, R],
+      ['#p-more > .p-sec > .txt', 'more', e => String([...D.querySelectorAll('#p-more > .p-sec > .txt')].indexOf(e)), R],
+      ['#p-refs:not([hidden])', 'case', () => 'refs', R],
+      ['[data-afield="body"]', 'post', () => 'body', R]];
     const IMG = [['[data-img]', 'img', e => e.dataset.img], ['[data-pimg]', 'pimg', e => e.dataset.pimg]];
     const mark = () => {
-      TEXT.forEach(([s, k, f]) => D.querySelectorAll(s).forEach(e => { if (!e.dataset.cv) { e.dataset.cv = k; e.dataset.cvKey = f(e); } }));
+      TEXT.forEach(([s, k, f, r]) => D.querySelectorAll(s).forEach(e => {
+        if (e.dataset.cv || (k === 'site' && e.dataset.site && (e.closest('[data-edit], [data-pfield]') || !SITEKEY[e.dataset.site]))) return;   // text set by a field around it wins
+        e.dataset.cv = k; e.dataset.cvKey = f(e); if (r) e.dataset.cvReload = '1';
+      }));
       IMG.forEach(([s, k, f]) => D.querySelectorAll(s).forEach(e => { if (!e.dataset.cvImg) { e.dataset.cvImg = k; e.dataset.cvKey = f(e); } }));
     };
     mark(); setTimeout(mark, 1200);
+    if (window.CV_SCROLL) {
+      const y = window.CV_SCROLL, go = () => { if (window.lenis) window.lenis.scrollTo(y, { immediate: true, force: true }); else scrollTo(0, y); };
+      go(); addEventListener('load', () => { go(); setTimeout(go, 150); setTimeout(go, 600); });
+    }
+    // homepage hero: order of the discs (= the order of the projects)
+    if (D.querySelector('[data-disc-gallery]')) {
+      const names = P.projects(), bar = D.createElement('div');
+      bar.className = 'cv-gt cv-order';
+      bar.innerHTML = '<span>Disc order</span>' + names.map((n, i) => `<b>${i ? `<button type="button" data-mv="${i}:-1" aria-label="Move ${n.replace(/"/g, '&quot;')} earlier">‹</button>` : ''}<i>${i + 1}. ${n.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</i>${i < names.length - 1 ? `<button type="button" data-mv="${i}:1" aria-label="Move ${n.replace(/"/g, '&quot;')} later">›</button>` : ''}</b>`).join('');
+      bar.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); const b = e.target.closest('button[data-mv]'); if (b) { const [i, d] = b.dataset.mv.split(':').map(Number); P.moveProject(i, d); } }, true);
+      ['pointerdown', 'mousedown', 'wheel'].forEach(t => bar.addEventListener(t, e => e.stopPropagation()));
+      D.body.appendChild(bar);
+    }
+    // homepage In Numbers: the big rolling numbers
+    const bnb = D.querySelector('#big-numbers .bn-sticky');
+    if (bnb) {
+      const keys = ['home.in-numbers.num1', 'home.in-numbers.num2', 'home.in-numbers.num3'], bar = D.createElement('div');
+      bar.className = 'cv-gt cv-nums';
+      bar.innerHTML = '<span>Big numbers</span>' + keys.map((k, i) => `<input aria-label="Big number ${i + 1}" data-k="${k}" value="${String(P.raw('text', k) ?? '').replace(/"/g, '&quot;')}">`).join('') + '<button type="button">Save</button>';
+      const save = () => { let ch = false; bar.querySelectorAll('input').forEach(inp => { const v = inp.value.trim(); if (v && v !== P.raw('text', inp.dataset.k)) { P.set('text', inp.dataset.k, v); ch = true; } }); if (ch) P.reload(); };
+      bar.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); save(); } });
+      bar.querySelector('button').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); save(); });
+      bnb.parentNode.insertBefore(bar, bnb);
+    }
     // project pages: 4 / 6 / 8 toggle for the gallery under /2
     const grid = D.querySelector('.p-grid');
     if (grid) {
@@ -1078,24 +1168,26 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
       if (el.contentEditable !== 'plaintext-only') el.contentEditable = 'true';
       el.classList.add('cv-editing'); el.focus();
       const s = getSelection(), rg = D.createRange(); rg.selectNodeContents(el); rg.collapse(false); s.removeAllRanges(); s.addRange(rg);
-      const lk = linkKey(el);
+      const lk = linkKey(el) || (el.dataset.clink ? '@' + el.dataset.clink : null), reload = !!el.dataset.cvReload;
       showTools(el, [
         ['Done', () => finish(true)],
         ...(lk ? [['Link…', b => editLink(lk)]] : []),
-        ['Hide', () => { finish(false); P.hide(kind, key); el.style.display = 'none'; closeTools(); }],
-        ['Reset', () => { finish(false); closeTools(); P.reset(kind, key); }],
+        ...(kind === 'site' ? [] : [[kind === 'more' ? 'Remove section' : 'Hide', () => { finish(false); P.hide(kind, key); el.style.display = 'none'; closeTools(); if (reload) P.reload(); }]]),
+        ...(kind === 'site' || kind === 'more' ? [] : [['Reset', () => { finish(false); closeTools(); P.reset(kind, key); }]]),
         ['Cancel', () => finish(false)]
       ]);
     }
     function finish(keep) {
       const el = editing; if (!el) return;
       editing = null;
+      let v = el.innerText.replace(/ /g, ' ').replace(/\n+$/, '');   // read while still pre-wrap, so line breaks survive
       el.contentEditable = 'false'; el.removeAttribute('contenteditable'); el.classList.remove('cv-editing');
       if (keep) {
         const kind = el.dataset.cv, key = el.dataset.cvKey;
-        let v = el.innerText.replace(/ /g, ' ').replace(/\n+$/, '');
         if (el.id === 'p-services') v = v.split(/\n+|,/).map(x => x.trim()).filter(Boolean).join(', ');   // one per line on the page, commas in the field
-        if (v !== P.raw(kind, key)) P.set(kind, key, v);
+        const changed = v !== P.raw(kind, key);
+        if (changed) P.set(kind, key, v);
+        if (el.dataset.cvReload) { el.innerHTML = orig; closeTools(); if (changed) P.reload(); return; }   // the site rebuilds this text: reload in place
         const html = P.html(kind, key, el.hasAttribute('data-reveal') || !!el.closest('[data-reveal]'));
         el.innerHTML = html == null ? orig : html;
         if (el.id === 'p-services') el.innerHTML = v.split(', ').filter(Boolean).map(x => '<li>' + x.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</li>').join('');
@@ -1107,7 +1199,7 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
       tools.innerHTML = '';
       const inp = D.createElement('input'); inp.value = P.link(key) || ''; inp.placeholder = 'https://… or page.html';
       const ok = D.createElement('button'); ok.type = 'button'; ok.textContent = 'Save link';
-      const save = () => { P.setLink(key, inp.value.trim()); const a = D.querySelector(`[data-href="${CSS.escape(key)}"]`); if (a) a.setAttribute('href', inp.value.trim()); finish(true); };
+      const save = () => { P.setLink(key, inp.value.trim()); const a = key[0] === '@' ? editing && editing.closest('a') : D.querySelector(`[data-href="${CSS.escape(key)}"]`); if (a) a.setAttribute('href', inp.value.trim()); finish(true); };
       ok.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); save(); });
       inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); save(); } if (e.key === 'Escape') finish(false); });
       tools.append(inp, ok); place(); inp.focus(); inp.select();
@@ -1136,7 +1228,8 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
       if (editing) { finish(true); return; }
       mark();
       // a disc: the hero carousel (WebGL, asked by position) or a flat disc on the Portfolio canvas
-      const wc = e.target.closest('.wcard[data-disc-index]');
+      const wc = e.target.closest('.wcard[data-disc-index]'), tn = e.target.closest('[data-cv]');
+      if (wc && tn && wc.contains(tn)) { startText(tn); return; }   // the project name over a Portfolio disc
       if (wc) { closeTools(); P.editDisc(+wc.dataset.discIndex); return; }
       const g = e.target.closest('[data-disc-gallery]');
       if (g && g.discAt && !e.target.closest('[data-cv]')) { const i = g.discAt(e.clientX, e.clientY); if (i >= 0) { closeTools(); P.editDisc(i); return; } }

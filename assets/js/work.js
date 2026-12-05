@@ -25,7 +25,7 @@
     // Each card is a round hit area; the disc itself is drawn by assets/js/discs.js
     el.innerHTML = `
       <a class="wcard wdisc ${p.shape === 'landscape' ? 'landscape' : 'portrait'}" href="project.html?p=${p.slug}" data-cursor="arrow" data-disc-index="${projects.indexOf(p)}" draggable="false" aria-label="${p.title}">
-        <div class="nm">${p.title}</div>
+        <div class="nm" data-cpath="projects.${projects.indexOf(p)}.title">${p.title}</div>
       </a>`;
     canvas.appendChild(el);
   });
