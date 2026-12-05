@@ -120,7 +120,7 @@ def main(doc_path, assets_dir):
             c = p.get('case') or {}
             if f'gallery{n}' in c: c[f'gallery{n}'] = resolve(c[f'gallery{n}'], f'{base}-gallery{n}')
         c = p.get('case') or {}
-        for n in (3, 4, 5):            # optional section images under /3, /4, /5
+        for n in (1, 2, 3, 4, 5):      # optional section images under /1 … /5
             if f'image{n}' in c: c[f'image{n}'] = resolve(c[f'image{n}'], f'{base}-image{n}')
     for i, p in enumerate(s.get('posts', [])):
         p['image'] = resolve(p.get('image'), 'note-' + (p.get('slug') or str(i + 1)))
