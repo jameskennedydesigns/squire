@@ -132,6 +132,14 @@
     if (stats && [...stats.querySelectorAll('[data-pfield]')].every(e => e.style.display === 'none')) stats.style.display = 'none';
     if (cs.resultsIntro === '' && stats && stats.style.display === 'none') document.getElementById('p-results').style.display = 'none';
     const txt = v => esc(v).replace(/\{name\}/g, esc(SITE.name));
+    // Optional images under /4, /5, …: one full-width image (default), or 2 / 4 in a grid
+    // (case.image4Count = "2" | "4"; keys image4, image4_2, image4_3, image4_4)
+    const secImgs = n => {
+      const c = [2, 4].includes(+cs[`image${n}Count`]) ? +cs[`image${n}Count`] : 1;
+      const keys = [`image${n}`].concat(Array.from({ length: c - 1 }, (_, j) => `image${n}_${j + 2}`));
+      return `<section class="p-img${c > 1 ? ' p-imgs' : ''} is-empty" data-sec="${n}" data-count="${c}">`
+        + keys.map((key, j) => `<div class="ph${c > 1 && (j + Math.floor(j / 2)) % 2 ? ' v2' : ''}" data-pimg="${key}"></div>`).join('') + '</section>';
+    };
     // Extra sections: "## Heading" starts a section; blank lines split paragraphs
     if (cs.more) {
       const blocks = cs.more.split(/^##\s+/m).map(b => b.trim()).filter(Boolean);
@@ -139,7 +147,7 @@
         const [head, ...rest] = b.split('\n');
         const paras = rest.join('\n').split(/\n\s*\n|\n/).map(x => x.trim()).filter(Boolean);
         return `<section class="p-sec"><div class="txt"><h3 class="t-26" style="font-weight:700" data-reveal>${txt(head)}</h3>${paras.map((x, j) => `<p class="t-16" data-reveal data-delay="${100 + j * 100}">${txt(x)}</p>`).join('')}</div><div class="num"><span>/${k + 4}</span></div></section>`
-          + `<section class="p-img is-empty"><div class="ph" data-pimg="image${k + 4}"></div></section>`;   // optional image under /4, /5, …
+          + secImgs(k + 4);   // optional image(s) under /4, /5, …
       }).join('');
     }
     // References: "## Group" then one "Label: URL" per line
@@ -164,11 +172,12 @@
     }
     const img = { cover: p.image, gallery1: cs.gallery1, gallery2: cs.gallery2, gallery3: cs.gallery3, gallery4: cs.gallery4 };
     document.querySelectorAll('[data-pimg]').forEach(el => setImage(el, img[el.dataset.pimg] ?? cs[el.dataset.pimg]));
-    // Section images (/3, /4, /5 …): shown only once an image is set and loads — no gray box otherwise
+    // Section images (/1 … /5): shown only once an image is set and loads — no gray box otherwise.
+    // In a 2- or 4-image grid, unset spots stay gray once any image in it is set.
     document.querySelectorAll('.p-img').forEach(sec => {
-      const m = sec.querySelector('img, video'); if (!m) return;
+      const ms = [...sec.querySelectorAll('img, video')]; if (!ms.length) return;
       sec.classList.remove('is-empty');
-      m.addEventListener('error', () => sec.classList.add('is-empty'));
+      ms.forEach(m => m.addEventListener('error', () => setTimeout(() => { if (!sec.querySelector('img, video')) sec.classList.add('is-empty'); })));
     });
     const hero = document.querySelector('#p-cover > img'); if (hero) { hero.loading = 'eager'; hero.fetchPriority = 'high'; }   // above the fold
     const n = document.getElementById('p-next'); n.href = `project.html?p=${nx.slug}`; n.textContent = 'Next: ' + nx.title;

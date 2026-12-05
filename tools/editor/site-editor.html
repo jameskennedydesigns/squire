@@ -558,8 +558,13 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
           ${(() => { const gc = [6, 8].includes(+c.galleryCount) ? +c.galleryCount : 4; return listField(`projects.${i}.case.galleryCount`, 'Gallery blocks under /2', `<select class="f" data-path="projects.${i}.case.galleryCount" data-rerender="1">${[4, 6, 8].map(n => `<option value="${n}" ${gc === n ? 'selected' : ''}>${n} blocks</option>`).join('')}</select>`, 'select')
             + Array.from({ length: gc }, (_, k) => k + 1).map(n => imageRow({ label: 'Gallery image ' + n }, `projects.${i}.case.gallery${n}`, c['gallery' + n], !!c['gallery' + n], 'path', `data-ipath="projects.${i}.case.gallery${n}"`)).join(''); })()}
           <div class="subhead">Section images</div>
-          <p class="hint" style="margin:-4px 0 8px">Optional. Shown full width under that section; with no image the section has none (no gray box). The image under /2 sits above the gallery. /4 and /5 only exist when “More sections” has a first and second heading.</p>
-          ${[1, 2, 3, 4, 5].map(n => imageRow({ label: 'Image under /' + n }, `projects.${i}.case.image${n}`, c['image' + n], !!c['image' + n], 'path', `data-ipath="projects.${i}.case.image${n}"`)).join('')}
+          <p class="hint" style="margin:-4px 0 8px">Optional. Shown full width under that section; with no image the section has none (no gray box). The image under /2 sits above the gallery. /4 and /5 only exist when “More sections” has a first and second heading, and can show 1 image full width or 2 or 4 in a grid.</p>
+          ${[1, 2, 3, 4, 5].map(n => {
+            const sc = n >= 4 && [2, 4].includes(+c['image' + n + 'Count']) ? +c['image' + n + 'Count'] : 1;
+            const keys = ['image' + n].concat(Array.from({ length: sc - 1 }, (_, j) => `image${n}_${j + 2}`));
+            return (n >= 4 ? listField(`projects.${i}.case.image${n}Count`, 'Images under /' + n, `<select class="f" data-path="projects.${i}.case.image${n}Count" data-rerender="1">${[1, 2, 4].map(k => `<option value="${k}" ${sc === k ? 'selected' : ''}>${k === 1 ? '1 image, full width' : k + ' images in a grid'}</option>`).join('')}</select>`, 'select') : '')
+              + keys.map((key, j) => imageRow({ label: 'Image under /' + n + (sc > 1 ? ` (${j + 1} of ${sc})` : '') }, `projects.${i}.case.${key}`, c[key], !!c[key], 'path', `data-ipath="projects.${i}.case.${key}"`)).join('');
+          }).join('')}
         </div></details>`;
       }).join('')}</section>`;
   }
@@ -971,6 +976,7 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
     },
     hideImage(kind, key) { imgSet(kind, key, ''); scheduleSave(); refreshCounts(); },
     setGallery(n) { setPath(`projects.${projIndex()}.case.galleryCount`, String(n)); scheduleSave(); refreshCounts(); render(); cvLoad(); },
+    setSecImages(n, k) { setPath(`projects.${projIndex()}.case.image${n}Count`, String(k)); scheduleSave(); refreshCounts(); render(); cvLoad(); },
     go(href) {
       const u = new URL(href, siteBase); const f = (u.pathname.split('/').pop() || 'index.html').replace(/\.html$/, '');
       if (!/^(index|portfolio|studio|feed|contact|project|article|404)$/.test(f)) return false;
@@ -991,10 +997,14 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
       html.cv-edit [data-cv-img]:hover{outline:3px dashed #2f6fed;outline-offset:-3px;cursor:pointer!important}
       .cv-gt{display:flex;align-items:center;gap:4px;width:max-content;margin:120px 40px -160px auto;position:relative;z-index:5;padding:4px 4px 4px 14px;background:#111;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.2);font:600 12px/1 -apple-system,Inter,Arial,sans-serif;color:#fff;letter-spacing:0;text-transform:none}
       .cv-gt span{margin-right:8px;opacity:.75}
+      .cv-gt.sec{margin:60px 40px -100px auto}
       .cv-gt button{all:unset;cursor:pointer!important;padding:8px 12px;border-radius:7px;color:#fff}
       .cv-gt button:hover{background:#2c2c2c}
       .cv-gt button[aria-pressed="true"]{background:#fff;color:#111}
       html.cv-edit .p-img.is-empty{display:block}
+      html.cv-edit .p-img.p-imgs.is-empty{display:grid}
+      html.cv-edit .p-img.p-imgs.is-empty .ph{aspect-ratio:4/3}
+      html.cv-edit .p-img.p-imgs.is-empty .ph::after{content:'+ Add an image'}
       html.cv-edit .p-img.is-empty .ph{aspect-ratio:16/5;border:2px dashed #b9c4d6;border-radius:12px;display:flex;align-items:center;justify-content:center}
       html.cv-edit .p-img.is-empty .ph::after{content:'+ Add an image under this section (optional, hidden on the site until you add one)';font:600 14px/1.4 -apple-system,Inter,Arial,sans-serif;color:#5b6b85;padding:0 24px;text-align:center}
       html.cv-edit .wcard[data-disc-index]:hover{outline:3px dashed #2f6fed;outline-offset:4px;cursor:pointer!important}
@@ -1031,6 +1041,15 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
       bar.addEventListener('click', e => { const b = e.target.closest('button[data-n]'); if (b && +b.dataset.n !== cur) P.setGallery(+b.dataset.n); });
       grid.parentNode.insertBefore(bar, grid);
     }
+    // project pages: 1 / 2 / 4 images under /4 and /5
+    D.querySelectorAll('.p-img[data-sec]').forEach(sec => {
+      const n = +sec.dataset.sec; if (n > 5) return;
+      const cur = +sec.dataset.count || 1, bar = D.createElement('div');
+      bar.className = 'cv-gt sec';
+      bar.innerHTML = `<span>Images under /${n}</span>` + [1, 2, 4].map(k => `<button type="button" data-n="${k}" aria-pressed="${k === cur}">${k}</button>`).join('');
+      bar.addEventListener('click', e => { const b = e.target.closest('button[data-n]'); if (b && +b.dataset.n !== cur) P.setSecImages(n, +b.dataset.n); });
+      sec.parentNode.insertBefore(bar, sec);
+    });
 
     let tools = null, editing = null, orig = '', target = null;
     const closeTools = () => { if (tools) tools.remove(); tools = null; target = null; };
@@ -1103,7 +1122,7 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
           el.style.display = '';
           [...el.querySelectorAll(':scope > img, :scope > video')].forEach(n => n.remove());
           if (url && window.setImage) window.setImage(el, url);
-          const sec = el.closest('.p-img'); if (sec) sec.classList.toggle('is-empty', !url);   // optional section image
+          const sec = el.closest('.p-img'); if (sec) sec.classList.toggle('is-empty', !sec.querySelector('img, video'));   // optional section image(s)
         }],
         ['Hide', () => { P.hideImage(kind, key); el.style.display = 'none'; closeTools(); }],
         ['Close', closeTools]
