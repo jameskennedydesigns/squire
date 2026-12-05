@@ -23,9 +23,7 @@ window.SITE = {
      and sit flat on the Portfolio canvas.
      `disc`:  square artwork printed on the disc — an image, animated GIF or
               looping video (.mp4 / .webm / .mov, plays muted) (falls back to `image`,
-              then to a generated gray cover). The disc's title and date are
-              printed over it; `discInk: "white"` prints them in
-              white instead of black
+              then to a generated gray cover). Discs carry no text.
      `image`: cover image for the project page
      `shape`: disc size on the Portfolio canvas — "portrait" (420px) or
               "landscape" (480px). `slug` is used in project.html?p=<slug> */

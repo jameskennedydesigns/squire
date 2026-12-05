@@ -293,7 +293,6 @@ async function drawArt(item, i) {
   const x = c.getContext('2d'), cx = S / 2, inner = S / 2 * Math.max(P.holeSize, P.hubSize);
   let media = null;
   if (item.art) { try { media = await loadMedia(item.art); } catch { console.warn('Could not load disc art:', item.art); } }
-  const text = await textLayer(item, S);
   const grainPat = media ? null : x.createPattern(grain(), 'repeat');
   const paint = () => {
     x.save();
@@ -311,34 +310,12 @@ async function drawArt(item, i) {
       x.fillStyle = g; x.fillRect(0, 0, S, S);
       x.fillStyle = grainPat; x.fillRect(0, 0, S, S);
     }
-    x.drawImage(text, 0, 0);
     x.restore();
   };
   paint();
   if (media && media.moving) c.motion = { paint, el: media.el };
   return c;
 }
-// printed text, on top of the art or the generated cover; `ink` picks black or white
-async function textLayer(item, S) {
-  const c = document.createElement('canvas'); c.width = c.height = S;
-  const x = c.getContext('2d'), cx = S / 2;
-  const ink = item.ink === 'white' ? '255,255,255' : '0,0,0';
-  try { await document.fonts.load(`700 ${S * .1}px "Inter Display"`); await document.fonts.load(`300 ${S * .04}px "Inter Display"`); } catch {}
-  x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = `rgba(${ink},.9)`;
-  if (item.title) {
-    let fs = S * .1; x.font = `700 ${fs}px "Inter Display", Inter, Helvetica, Arial, sans-serif`;
-    if ('letterSpacing' in x) x.letterSpacing = `${-fs * .03}px`;
-    while (x.measureText(item.title).width > S * .62 && fs > S * .05) { fs -= 2; x.font = `700 ${fs}px "Inter Display", Inter, Helvetica, Arial, sans-serif`; if ('letterSpacing' in x) x.letterSpacing = `${-fs * .03}px`; }
-    x.fillText(item.title, cx, S * .245);
-  }
-  if (item.mark) {
-    const mfs = S * .038; x.font = `300 ${mfs}px "Inter Display", Inter, Helvetica, Arial, sans-serif`;
-    if ('letterSpacing' in x) x.letterSpacing = `${-mfs * .01}px`;
-    x.fillText(item.mark, cx, S * .245 + mfs * 1.7);
-  }
-  return c;
-}
-
 /* ---- Shared Three.js resources ----------------------------------------- */
 let shared = null;
 function lathe(points, segs) { const g = new THREE.LatheGeometry(points, segs); g.computeVertexNormals(); return g; }
@@ -462,34 +439,21 @@ function makeStage(mount, { fov = P.cameraFOV, distance = P.cameraDistance, mobi
 }
 
 /* Items + art shared by both modes */
-/* Printed disc text: each project can override it (discTitle / discMark);
-   empty means the default worked out here.                                 */
-function discDefaults(p, S = window.SITE || {}) {
-  const name = S.name || 'Your Name';
-  return {
-    title: p.title || 'Project',
-    mark: S.brand || `${name}®`
-  };
-}
 function siteItems() {
   const S = window.SITE || {};
   return (S.projects || []).slice(0, 6).map((p, i) => {
-    const d = discDefaults(p, S);
     return {
-      index: i, slug: p.slug, title: p.discTitle || d.title, year: p.year || '',
+      index: i, slug: p.slug, title: p.title || 'Project', year: p.year || '',   // title: screen-reader label only; nothing is printed on the discs
       url: `project.html?p=${encodeURIComponent(p.slug)}`,
-      art: p.disc || p.image || '',
-      mark: p.discMark || d.mark,
-      ink: p.discInk === 'white' ? 'white' : 'black'
+      art: p.disc || p.image || ''
     };
   });
 }
 // The Site Editor's canvas uses these to preview disc art and fill in defaults
-window.__drawDiscArt = (item, i) => drawArt(Object.assign({ title: '', mark: '', art: '', ink: 'black' }, item, { index: i }), i);
-window.__discDefaults = p => discDefaults(p);
+window.__drawDiscArt = (item, i) => drawArt(Object.assign({ art: '' }, item, { index: i }), i);
 const artCache = new Map();
 function artTexture(sh, item) {
-  const key = `${item.art}|${item.title}|${item.mark}|${item.ink}|${item.index}`;
+  const key = `${item.art}|${item.index}`;
   if (!artCache.has(key)) artCache.set(key, drawArt(item, item.index).then(c => {
     const t = sh.tex(c, THREE.SRGBColorSpace);
     if (c.motion) motion.add({ tex: t, paint: c.motion.paint, last: 0 });

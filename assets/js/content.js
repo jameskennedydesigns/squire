@@ -44,10 +44,6 @@ window.CONTENT = {
           "statement": "Give a sports technology ecosystem a brand that can carry its next stage."
         },
         "disc": "assets/img/project-flx-sports-disc.png",
-        "discInk": "white",
-        "discMark": "2025 — 2026",
-        "discRim": "DESIGNED BY JAMES KENNEDY / BRAND IDENTITY x PRODUCT x WEB",
-        "discTitle": "FLX",
         "image": "assets/img/project-flx-sports-image.png",
         "services": "Positioning, Naming, Brand Identity, Messaging, Web Design",
         "shape": "portrait",
@@ -78,10 +74,6 @@ window.CONTENT = {
           "statement": "Make ownership visible, and give brands and their customer shareholders a relationship worth building."
         },
         "disc": "",
-        "discInk": "black",
-        "discMark": "2022 — 2023",
-        "discRim": "DESIGNED BY JAMES KENNEDY / BRAND IDENTITY x PRODUCT",
-        "discTitle": "Roundtable",
         "image": "",
         "services": "Brand Identity, Positioning, Product Design, Consumer Experience, B2B Platform Design",
         "shape": "portrait",
@@ -117,9 +109,6 @@ window.CONTENT = {
           "statement": "Build an identity around the space between what is said and what is held."
         },
         "disc": "assets/img/project-dova-disc.jpg",
-        "discInk": "white",
-        "discMark": "2026",
-        "discRim": "DESIGNED BY JAMES KENNEDY / BRAND IDENTITY",
         "image": "assets/img/project-dova-image.png",
         "services": "Naming, Brand Identity, Brand Concept, Motion, Clinical Interface Studies",
         "shape": "landscape",
@@ -160,8 +149,6 @@ window.CONTENT = {
           "statement": "Make the relationship between reach and trust the foundation of the brand."
         },
         "disc": "assets/img/project-pedul-disc.gif",
-        "discInk": "white",
-        "discMark": "2025 — 2026",
         "image": "assets/img/project-pedul-image.mp4",
         "services": "Brand Identity, Messaging Platform, Motion System",
         "shape": "portrait",
@@ -202,8 +189,6 @@ window.CONTENT = {
           "statement": "Make the relationship between creators and events work for both sides."
         },
         "disc": "assets/img/project-caravan-disc.jpg",
-        "discInk": "white",
-        "discMark": "2024 — 2025",
         "image": "assets/img/project-caravan-image.jpg",
         "services": "Product Design, Brand Identity, iOS App Design, Web Dashboard Design",
         "shape": "portrait",
@@ -245,9 +230,6 @@ window.CONTENT = {
           "statement": "Help builders understand a material that changes the relationship between construction and carbon."
         },
         "disc": "assets/img/project-partanna-disc.jpg",
-        "discInk": "white",
-        "discMark": "2022 — 2025",
-        "discRim": "DESIGNED BY JAMES KENNEDY / BRAND x WEB x POSITIONING",
         "image": "assets/img/project-partanna-image.jpg",
         "services": "Brand Leadership, Brand Identity, Messaging, Web Design, Carbon Calculator",
         "shape": "landscape",

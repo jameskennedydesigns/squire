@@ -551,9 +551,6 @@ const DATA = /*__DATA__*/null;
           ${listField(`projects.${i}.shape`, 'Disc size on Portfolio', `<select class="f" data-path="projects.${i}.shape"><option value="portrait" ${p.shape !== 'landscape' ? 'selected' : ''}>Small (420 px)</option><option value="landscape" ${p.shape === 'landscape' ? 'selected' : ''}>Large (480 px)</option></select>`, 'select')}
           ${listField(`projects.${i}.slug`, 'Page address', p.slug, 'text', 'project.html?p=' + p.slug)}
           <div class="subhead">Disc</div>
-          ${listField(`projects.${i}.discTitle`, 'Title on the disc', p.discTitle || '', 'text', 'Empty = the project title')}
-          ${listField(`projects.${i}.discMark`, 'Small wordmark under the title', p.discMark || '', 'text', 'Empty = your nav wordmark or name®')}
-          ${listField(`projects.${i}.discInk`, 'Disc text colour', `<select class="f" data-path="projects.${i}.discInk"><option value="black" ${p.discInk !== 'white' ? 'selected' : ''}>Black</option><option value="white" ${p.discInk === 'white' ? 'selected' : ''}>White</option></select>`, 'select')}
           ${imageRow({ label: 'Disc art (square image, GIF or looping video, printed on the disc — replaces the generated cover)' }, `projects.${i}.disc`, p.disc, !!p.disc, 'path', `data-ipath="projects.${i}.disc"`)}
           ${imageRow({ label: 'Hero image (full-bleed at the top of the project page, behind the name, summary and services; also used on the disc if there is no disc art)' }, `projects.${i}.image`, p.image, !!p.image, 'path', `data-ipath="projects.${i}.image"`)}
           <div class="subhead">Case study page</div>
@@ -906,16 +903,9 @@ const DATA = /*__DATA__*/null;
       }).catch(() => { grid.innerHTML = '<span class="hint">Couldn’t list uploads.</span>'; });
     });
   }
-  /* Disc panel: the text printed on a project's disc + its cover art, with a live preview */
-  function discDefaultsFor(p) {
-    const w = document.getElementById('cv-frame')?.contentWindow;
-    if (w && w.__discDefaults) { try { return w.__discDefaults(p); } catch (e) {} }
-    const name = state.site.name || 'Your Name', brand = state.site.brand;
-    return { title: p.title || 'Project', mark: brand || name + '®', rim: ['Designed by   ' + name, (p.services || '').split(',')[0].trim(), p.year || '', brand || name + '®'].filter(Boolean).join('   ·   ') };
-  }
+  /* Disc panel: a project's disc cover art, with a live preview */
   async function editDisc(i) {
     const p = state.site.projects[i]; if (!p) return;
-    const d = discDefaultsFor(p);
     let art = p.disc || '';
     const root = document.getElementById('modal-root');
     root.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="dk"><div class="box" style="width:min(860px,100%);overflow:auto">
@@ -926,28 +916,20 @@ const DATA = /*__DATA__*/null;
           <p class="hint" id="dk-artnote" style="margin-top:8px"></p>
         </div>
         <div style="flex:1;min-width:240px;display:flex;flex-direction:column;gap:12px">
-          <label class="lbl">Title on the disc<input class="f" id="dk-title" value="${esc(p.discTitle || '')}" placeholder="${esc(d.title)}"></label>
-          <label class="lbl">Small wordmark under the title<input class="f" id="dk-mark" value="${esc(p.discMark || '')}" placeholder="${esc(d.mark)}"></label>
-          <div class="lbl">Text colour<div style="display:flex;gap:8px;margin-top:6px" role="radiogroup" aria-label="Text colour">
-            <label class="btn ghost small" style="gap:8px;cursor:pointer"><input type="radio" name="dk-ink" value="black" ${p.discInk !== 'white' ? 'checked' : ''}><span style="width:14px;height:14px;border-radius:50%;background:#000;border:1px solid #888"></span>Black</label>
-            <label class="btn ghost small" style="gap:8px;cursor:pointer"><input type="radio" name="dk-ink" value="white" ${p.discInk === 'white' ? 'checked' : ''}><span style="width:14px;height:14px;border-radius:50%;background:#fff;border:1px solid #888"></span>White</label>
-          </div></div>
-          <span class="hint">Leave a field empty to use the default shown in grey. The text is printed over your cover art; pick the colour that reads best on it. Cover art can be a still image, an animated GIF or a short looping video (MP4, WebM or MOV; it plays muted).</span>
+          <span class="hint">Discs carry no text, only the cover art. It can be a still image, an animated GIF or a short looping video (MP4, WebM or MOV; it plays muted).</span>
           <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost small" type="button" id="dk-art">Upload or choose cover art…</button><button class="btn ghost small" type="button" id="dk-gen">Use the generated cover</button></div>
         </div>
       </div>
       <div class="acts"><button class="btn ghost small" type="button" id="dk-cancel">Cancel</button><button class="btn" type="button" id="dk-save">Save disc</button></div>
     </div></div>`;
     const $ = id => document.getElementById(id);
-    let ink = p.discInk === 'white' ? 'white' : 'black';
-    const inkVal = () => (root.querySelector('input[name="dk-ink"]:checked') || {}).value || ink;
     const note = () => { $('dk-artnote').textContent = art ? 'Using your uploaded cover art.' : p.image ? 'Using the project cover image (no disc art set).' : 'Using the generated gray cover.'; };
     let tick = 0;
     const preview = async () => {
       const my = ++tick, w = $('cv-frame')?.contentWindow, cvs = $('dk-prev'); if (!cvs) return;
       const ctx = cvs.getContext('2d');
       if (!w || !w.__drawDiscArt) { ctx.clearRect(0, 0, 520, 520); return; }
-      const item = { title: $('dk-title').value || d.title, mark: $('dk-mark').value || d.mark, art: displayUrl(art || p.image || ''), ink: inkVal() };
+      const item = { art: displayUrl(art || p.image || '') };
       try {
         const c = await w.__drawDiscArt(item, i);
         if (my !== tick || !$('dk-prev')) return;
@@ -956,27 +938,21 @@ const DATA = /*__DATA__*/null;
         if (c.motion) { let lt = 0; const play = t => { if (my !== tick || !$('dk-prev')) return; if (t - lt > 40) { lt = t; c.motion.paint(); ctx.clearRect(0, 0, 520, 520); ctx.drawImage(c, 0, 0, 520, 520); } requestAnimationFrame(play); }; requestAnimationFrame(play); }
       } catch (e) {}
     };
-    let t2 = 0; const later = () => { clearTimeout(t2); t2 = setTimeout(preview, 150); };
-    const FIELDS = ['dk-title', 'dk-mark'];
     // (re)attach every handler — the image picker borrows the dialog, so the panel is rebuilt after it
     const bind = () => {
-      FIELDS.forEach(id => $(id).addEventListener('input', later));
-      root.querySelectorAll('input[name="dk-ink"]').forEach(r => { r.checked = r.value === ink; r.onchange = () => { ink = r.value; preview(); }; });
       root.querySelector('.modal').onclick = e => { if (e.target.classList.contains('modal')) root.innerHTML = ''; };
       $('dk-gen').onclick = () => { art = ''; note(); preview(); };
       $('dk-cancel').onclick = () => { root.innerHTML = ''; };
       $('dk-art').onclick = async () => {
-        const keep = root.innerHTML, vals = FIELDS.map(id => $(id).value);
+        const keep = root.innerHTML;
         const ref = await pickImage('Cover art for ' + (p.title || 'this disc'));
-        root.innerHTML = keep; FIELDS.forEach((id, k) => { $(id).value = vals[k]; });
+        root.innerHTML = keep;
         bind();
         if (ref !== null) art = ref === undefined ? '' : ref;
         note(); preview();
       };
       $('dk-save').onclick = async () => {
-        const set = (k, v) => { if (v) p[k] = v; else delete p[k]; };
-        set('discTitle', $('dk-title').value.trim()); set('discMark', $('dk-mark').value.trim());
-        p.discInk = inkVal();
+        delete p.discTitle; delete p.discMark; delete p.discInk;   // discs no longer print text
         p.disc = art;
         root.innerHTML = '';
         const ok = await saveNow();
