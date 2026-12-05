@@ -492,7 +492,7 @@ function discDefaults(p, S = window.SITE || {}) {
 }
 function siteItems() {
   const S = window.SITE || {};
-  return (S.projects || []).slice(0, 5).map((p, i) => {
+  return (S.projects || []).slice(0, 6).map((p, i) => {
     const d = discDefaults(p, S);
     return {
       index: i, slug: p.slug, title: p.discTitle || d.title, year: p.year || '',

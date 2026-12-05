@@ -84,13 +84,24 @@
 <script src="assets/js/content-runtime.js"></script>
 <script>
   (function () {
-    const P = SITE.projects.slice(0, 5);
+    const P = SITE.projects.slice(0, 6);
     const slug = window.PAGE_PARAM || new URLSearchParams(location.search).get('p');   // PAGE_PARAM: set by the Site Editor's canvas
     const i = Math.max(0, P.findIndex(x => x.slug === slug));
     const p = P[i], nx = P[(i + 1) % P.length];
     document.title = `${p.title} — ${SITE.name}`;
     const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
     set('p-title', p.title); set('p-summary', p.summary);
+    // A long single-word title (e.g. "Roundtable") can be wider than its column and gets
+    // clipped by the word reveal: shrink the title just enough for its longest word to fit
+    const fitTitle = () => {
+      const h = document.getElementById('p-title'); h.style.fontSize = '';
+      const cs = getComputedStyle(h), avail = h.clientWidth; if (!avail) return;
+      const probe = document.createElement('span');
+      probe.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${cs.font};letter-spacing:${cs.letterSpacing}`;
+      const need = Math.max(...String(p.title || '').split(/\s+/).map(w => { probe.textContent = w; document.body.appendChild(probe); const x = probe.getBoundingClientRect().width; probe.remove(); return x; }));
+      if (need > avail) h.style.fontSize = (parseFloat(cs.fontSize) * avail / need * .97) + 'px';
+    };
+    fitTitle(); document.fonts.ready.then(fitTitle); addEventListener('resize', fitTitle);
     if (!p.summary) document.getElementById('p-summary').style.visibility = 'hidden';   // keeps the three-column layout
     // services: comma-separated in the editor, one per line here
     document.getElementById('p-services').innerHTML = String(p.services || '').split(/,|\n/).map(x => x.trim()).filter(Boolean).map(x => `<li>${x.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</li>`).join('');

@@ -212,8 +212,8 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
 
   const PAGES = [
     { id: 'site-settings', name: 'Site settings', eyebrow: 'Everywhere', intro: 'Your name, role, location and contact details. These appear across every page — in the nav, the clock, the footer and wherever {name} is used.' },
-    { id: 'home', name: 'Home', page: 'Home', eyebrow: 'index.html', intro: 'The intro sequence (loader, title swap, when the discs arrive) and every heading, paragraph, button, tag, image and number on the homepage, top to bottom. The 3D discs in the hero are your 5 projects — edit them under Portfolio.' },
-    { id: 'portfolio', name: 'Portfolio', page: 'Portfolio', eyebrow: 'portfolio.html + project pages', intro: 'The drag-and-scroll canvas and your 5 projects. Each project has its own case-study page with copy, stats and gallery images.' },
+    { id: 'home', name: 'Home', page: 'Home', eyebrow: 'index.html', intro: 'The intro sequence (loader, title swap, when the discs arrive) and every heading, paragraph, button, tag, image and number on the homepage, top to bottom. The 3D discs in the hero are your projects — edit them under Portfolio.' },
+    { id: 'portfolio', name: 'Portfolio', page: 'Portfolio', eyebrow: 'portfolio.html + project pages', intro: 'The drag-and-scroll canvas and your projects (up to 6). Each project has its own case-study page with copy, stats and gallery images.' },
     { id: 'about', name: 'About', page: 'About (Studio)', eyebrow: 'studio.html', intro: 'The About page: intro, statement, snapshot cards, principles, gallery and experience.' },
     { id: 'feed', name: 'Feed & notes', page: 'Feed', eyebrow: 'feed.html + article pages', intro: 'Your notes. They appear on the Feed, the homepage Notes section and their own article pages.' },
     { id: 'contact', name: 'Contact', page: 'Contact', eyebrow: 'contact.html', intro: 'The Contact page. The form itself is edited under Navigation & footer, because it also appears on the homepage.' },
@@ -535,7 +535,7 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
   }
   function renderProjects() {
     const ps = state.site.projects;
-    return `<section class="sec"><h2>Projects</h2><p class="sub">Up to 5, each shown as a 3D disc. All 5 spin through the homepage hero and sit flat on the Portfolio canvas (repeating across its 12 spots). Each opens its own case-study page.</p>
+    return `<section class="sec"><h2>Projects</h2><p class="sub">Up to 6, each shown as a 3D disc. All of them spin through the homepage hero and sit flat on the Portfolio canvas (repeating across its 12 spots). Each opens its own case-study page.</p>
       ${ps.map((p, i) => {
         const c = p.case || {};
         const cv = k => has(c, k) ? c[k] : (DEF.caseDefaults[k] ?? '');

@@ -8,13 +8,13 @@
   const wrap = $('#canvas-wrap'), canvas = $('#canvas');
 
   /* Slot positions (% of the 2600×2300 tile) — exact values from the original,
-     listed in its DOM order (12 → 01). The 5 projects repeat across the slots
+     listed in its DOM order (12 → 01). The projects (up to 6) repeat across the slots
      so the canvas stays as dense as the original. */
   const SLOTS = [
     [17, 13], [61, 10], [86, 87], [88, 18], [13, 77], [86, 56],
     [38, 89], [13, 45], [38, 25], [61, 71], [37, 60], [66, 39]
   ];
-  const projects = S.projects.slice(0, 5);
+  const projects = S.projects.slice(0, 6);
   SLOTS.forEach((pos, k) => {
     const p = projects[(SLOTS.length - 1 - k) % projects.length];
     const el = document.createElement('div');

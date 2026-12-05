@@ -1,4 +1,4 @@
-/* Content overrides — applied from the Site Editor on 2026-11-25.
+/* Content overrides — applied from the Site Editor on 2026-12-05.
    Replace this whole file with the one the editor exports.
    Empty = the site shows its built-in defaults. */
 window.CONTENT = {
@@ -55,6 +55,40 @@ window.CONTENT = {
         "summary": "A new name, identity, and website direction for a sports technology platform expanding beyond its agency origins.",
         "title": "FLX Sports",
         "year": "2025–2026"
+      },
+      {
+        "case": {
+          "approach": "As Head of Brand and Product, and one of Roundtable’s first two hires, I was brought on to imagine the company’s brand identity and positioning. I built the brand around democratizing ownership. The name became its anchor: a round table has no head. Everyone has a place, and every voice deserves to be heard. That idea shaped the identity, voice, and messaging, describing an open, connected relationship between brands and the people invested in them.",
+          "approach2": "I then translated the brand into product. For retail shareholders, I designed consumer-facing digital experiences for verifying the shares they hold at their brokerage and discovering shareholder perks from the brands they own. For companies, I designed a B2B platform that lets investor relations teams identify, verify, measure, and engage their retail shareholder communities, connecting CRM data with brokerage data.",
+          "challenge": "Many of the people who buy from a brand also own a part of it, yet that relationship is almost invisible. Retail shares sit inside brokerage accounts, and investor relations teams rarely know which of their customers are shareholders or what matters to them. Roundtable began with a clear hypothesis: retail investors can be more stable, better advocates, and stronger supporters of a brand, because they are often its customers too, and they genuinely care about it.",
+          "credits": "James Kennedy — Head of Brand and Product, 2022–2023, and one of Roundtable’s first two hires. In collaboration with CEO and co-founder Matt Joanou and the Roundtable team.",
+          "liveUrl": "",
+          "more": "## Democratizing ownership\nThe people who buy from a brand can also own a part of it. That relationship deserves to be recognized.\n\nRoundtable connects customers with the brands they hold shares in, making ownership visible and giving both sides a foundation for a closer relationship. We believe ownership should give people a meaningful way to participate in the businesses they help grow.\n\nOur name reflects that belief. A round table has no head. Everyone has a place, and every voice deserves to be heard. It represents the kind of relationship we want to make possible between brands and their customer shareholders: open, connected, and built around shared ambition.\n\nFor customers, that means being recognized as someone with a stake in the brand’s future. For brands, it means discovering the owners already among their customers, and understanding what matters to them.\n\nWe’re here to bring those people to the table. Because when customers can see their place in a company’s story, and companies can recognize the people invested in theirs, ownership becomes a relationship worth building.\n\n## The seed round\nRoundtable announced a $4.2 million seed round led by Seven Seven Six. Co-investors included Greycroft, Elefund, Caffeinated Capital, Plug and Play Tech Center, Witz Ventures, 1Flourish Capital, and FinSight Ventures.\n\n“A new generation has discovered investing through platforms like Reddit and they’re demanding software that makes it cheaper, faster, and generally more community oriented.” — Alexis Ohanian, Founder of Reddit and Seven Seven Six, lead investor\n\n“We’re building enterprise technology so companies can more effectively harness the power of community and it was a critical first step for us to establish our own group of stakeholders that would give us the foundation necessary to deliver something truly unique to the marketplace.” — Matt Joanou, CEO and co-founder",
+          "outcome": "The work gave Roundtable a coherent brand and product story, connecting a customer’s sense of ownership with a practical tool for the companies they invest in. For customers, it meant being recognized as someone with a stake in the brand’s future. For brands, it meant discovering the owners already among their customers and understanding what matters to them.",
+          "outcome2": "I was also instrumental in helping the company secure its $4.2 million seed round, led by Seven Seven Six and backed by Reddit co-founder Alexis Ohanian.",
+          "resultsIntro": "Engagement scope and company milestones",
+          "stat1Label": "Head of Brand and Product",
+          "stat1Value": "2022–2023",
+          "stat2Label": "First hires at the company",
+          "stat2Value": "1 of 2",
+          "stat3Label": "Seed round led by Seven Seven Six",
+          "stat3Value": "$4.2M",
+          "stat4Label": "Shareholder experience and investor relations platform",
+          "stat4Value": "B2C + B2B",
+          "statement": "Make ownership visible, and give brands and their customer shareholders a relationship worth building."
+        },
+        "disc": "",
+        "discInk": "black",
+        "discMark": "2022 — 2023",
+        "discRim": "DESIGNED BY JAMES KENNEDY / BRAND IDENTITY x PRODUCT",
+        "discTitle": "Roundtable",
+        "image": "",
+        "services": "Brand Identity, Positioning, Product Design, Consumer Experience, B2B Platform Design",
+        "shape": "portrait",
+        "slug": "roundtable",
+        "summary": "Bringing customer shareholders to the table: a brand and product platform that helps companies recognize the retail investors already among their customers.",
+        "title": "Roundtable",
+        "year": "2022–2023"
       },
       {
         "case": {

@@ -24,7 +24,7 @@
     else if (typeof v === 'object' && S[k] && typeof S[k] === 'object' && !Array.isArray(S[k])) S[k] = Object.assign({}, S[k], v);
     else S[k] = v;
   }
-  S.projects = (S.projects || []).slice(0, 5);
+  S.projects = (S.projects || []).slice(0, 6);
 
   /* ---- helpers ---------------------------------------------------------- */
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

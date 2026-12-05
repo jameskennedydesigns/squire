@@ -18,8 +18,8 @@ window.SITE = {
     { label: "Instagram", href: "https://www.instagram.com/" }
   ],
 
-  /* ---- WORK: limited to 5 projects ------------------------------------
-     Each project is a 3D disc: all 5 spin through the homepage hero
+  /* ---- WORK: limited to 6 projects ------------------------------------
+     Each project is a 3D disc: all of them spin through the homepage hero
      and sit flat on the Portfolio canvas.
      `disc`:  square artwork printed on the disc — an image, animated GIF or
               looping video (.mp4 / .webm / .mov, plays muted) (falls back to `image`,

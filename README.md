@@ -60,7 +60,7 @@ Files that stay in the repo but are not served on the site are listed in `.verce
 | `role` | Shown on the About card. The hero shows "Design / Engineer" from `index.html` |
 | `location` / `timezone` | The live clock, bottom right (`timezone` is an IANA name such as `Europe/London`) |
 | `email`, `socials` | Contact form (it opens the visitor's mail app), "Email Me" buttons, footer links |
-| `projects` (max 5) | 3D discs (all 5 in the homepage hero and on the Portfolio canvas), project pages (`project.html?p=<slug>`), featured project on the About page. `disc` = square art printed on the disc (image, animated GIF or short looping MP4/WebM/MOV, played muted at 24 fps; reduced-motion visitors see the first frame), with the disc text over it (`discInk`: `"black"` or `"white"`) |
+| `projects` (max 6) | 3D discs (all of them in the homepage hero and on the Portfolio canvas), project pages (`project.html?p=<slug>`), featured project on the About page. `disc` = square art printed on the disc (image, animated GIF or short looping MP4/WebM/MOV, played muted at 24 fps; reduced-motion visitors see the first frame), with the disc text over it (`discInk`: `"black"` or `"white"`) |
 | `posts` | Feed, homepage Notes, article pages (`article.html?p=<slug>`) |
 
 **Images:** every image is a gray `.ph` placeholder block. For projects and posts, set `image: "assets/img/your-file.jpg"`. For a project's disc, set `disc` to a square image (it's printed edge to edge, with the centre hole cut out); without one the disc uses `image`, then a generated gray cover with the title. Anywhere else, put an `<img>` inside the `<div class="ph">`; it fills the block automatically.
@@ -68,7 +68,7 @@ Files that stay in the repo but are not served on the site are listed in `.verce
 ## Pages
 
 - `index.html`: home. Sections: hero 3D disc carousel (pinned; each scroll step brings the next disc forward; drag to browse, click the front disc to open its project, space flips it), scattered-words scroll, ticker reel, services, big numbers, awards, about, clients, process, testimonials, pricing, notes, contact form, FAQ.
-- `portfolio.html`: infinite hold-and-drag / scroll canvas. It's a direct port of the template's Infinite Canvas: 12 slots, with your 5 projects repeating as flat discs that tilt toward the pointer on hover.
+- `portfolio.html`: infinite hold-and-drag / scroll canvas. It's a direct port of the template's Infinite Canvas: 12 slots, with your projects repeating as flat discs that tilt toward the pointer on hover.
 - `studio.html`: About page for one person: intro with a cursor image trail, scroll-lit statement, snapshot cards, principles, gallery ticker, experience accordion, featured project.
 - `feed.html`, `article.html`, `project.html`, `contact.html`, `404.html`.
 
