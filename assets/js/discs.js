@@ -218,18 +218,6 @@ function grain() {
   x.putImageData(d, 0, 0);
   return (grainTile = c);
 }
-function arcText(x, text, cx, cy, R, centerAngle) {
-  // letters stand upright along the lower rim, tops toward the centre
-  const chars = [...text], widths = chars.map(ch => x.measureText(ch).width);
-  const total = widths.reduce((a, b) => a + b, 0);
-  let theta = centerAngle + total / R / 2;
-  chars.forEach((ch, i) => {
-    const a = theta - widths[i] / R / 2;
-    x.save(); x.translate(cx + R * Math.cos(a), cy + R * Math.sin(a)); x.rotate(a - Math.PI / 2);
-    x.fillText(ch, 0, 0); x.restore();
-    theta -= widths[i] / R;
-  });
-}
 function loadImage(src) {
   return new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.decoding = 'async'; i.onload = () => res(i); i.onerror = rej; i.src = src; });
 }
@@ -335,7 +323,7 @@ async function textLayer(item, S) {
   const c = document.createElement('canvas'); c.width = c.height = S;
   const x = c.getContext('2d'), cx = S / 2;
   const ink = item.ink === 'white' ? '255,255,255' : '0,0,0';
-  try { await document.fonts.load(`700 ${S * .1}px "Inter Display"`); await document.fonts.load(`800 ${S * .04}px "Inter Display"`); } catch {}
+  try { await document.fonts.load(`700 ${S * .1}px "Inter Display"`); await document.fonts.load(`300 ${S * .04}px "Inter Display"`); } catch {}
   x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = `rgba(${ink},.9)`;
   if (item.title) {
     let fs = S * .1; x.font = `700 ${fs}px "Inter Display", Inter, Helvetica, Arial, sans-serif`;
@@ -344,15 +332,9 @@ async function textLayer(item, S) {
     x.fillText(item.title, cx, S * .245);
   }
   if (item.mark) {
-    const mfs = S * .038; x.font = `800 ${mfs}px "Inter Display", Inter, Helvetica, Arial, sans-serif`;
-    if ('letterSpacing' in x) x.letterSpacing = `${-mfs * .04}px`;
+    const mfs = S * .038; x.font = `300 ${mfs}px "Inter Display", Inter, Helvetica, Arial, sans-serif`;
+    if ('letterSpacing' in x) x.letterSpacing = `${-mfs * .01}px`;
     x.fillText(item.mark, cx, S * .245 + mfs * 1.7);
-  }
-  if (item.rim) {
-    const rfs = S * .0145; x.font = `500 ${rfs}px ui-monospace, "SF Mono", Menlo, Consolas, monospace`;
-    if ('letterSpacing' in x) x.letterSpacing = `${rfs * .35}px`;
-    x.fillStyle = `rgba(${ink},.7)`; x.textBaseline = 'middle';
-    arcText(x, item.rim.toUpperCase(), cx, cx, S * .445, Math.PI / 2);
   }
   return c;
 }
@@ -480,14 +462,13 @@ function makeStage(mount, { fov = P.cameraFOV, distance = P.cameraDistance, mobi
 }
 
 /* Items + art shared by both modes */
-/* Printed disc text: each project can override it (discTitle / discMark /
-   discRim); empty means the default worked out here.                       */
+/* Printed disc text: each project can override it (discTitle / discMark);
+   empty means the default worked out here.                                 */
 function discDefaults(p, S = window.SITE || {}) {
   const name = S.name || 'Your Name';
   return {
     title: p.title || 'Project',
-    mark: S.brand || `${name}®`,
-    rim: ['Designed by   ' + name, (p.services || '').split(',')[0].trim(), p.year || '', S.brand || name + '®'].filter(Boolean).join('   ·   ')
+    mark: S.brand || `${name}®`
   };
 }
 function siteItems() {
@@ -499,17 +480,16 @@ function siteItems() {
       url: `project.html?p=${encodeURIComponent(p.slug)}`,
       art: p.disc || p.image || '',
       mark: p.discMark || d.mark,
-      rim: p.discRim || d.rim,
       ink: p.discInk === 'white' ? 'white' : 'black'
     };
   });
 }
 // The Site Editor's canvas uses these to preview disc art and fill in defaults
-window.__drawDiscArt = (item, i) => drawArt(Object.assign({ title: '', mark: '', rim: '', art: '', ink: 'black' }, item, { index: i }), i);
+window.__drawDiscArt = (item, i) => drawArt(Object.assign({ title: '', mark: '', art: '', ink: 'black' }, item, { index: i }), i);
 window.__discDefaults = p => discDefaults(p);
 const artCache = new Map();
 function artTexture(sh, item) {
-  const key = `${item.art}|${item.title}|${item.mark}|${item.rim}|${item.ink}|${item.index}`;
+  const key = `${item.art}|${item.title}|${item.mark}|${item.ink}|${item.index}`;
   if (!artCache.has(key)) artCache.set(key, drawArt(item, item.index).then(c => {
     const t = sh.tex(c, THREE.SRGBColorSpace);
     if (c.motion) motion.add({ tex: t, paint: c.motion.paint, last: 0 });

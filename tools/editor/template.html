@@ -549,7 +549,6 @@ const DATA = /*__DATA__*/null;
           <div class="subhead">Disc</div>
           ${listField(`projects.${i}.discTitle`, 'Title on the disc', p.discTitle || '', 'text', 'Empty = the project title')}
           ${listField(`projects.${i}.discMark`, 'Small wordmark under the title', p.discMark || '', 'text', 'Empty = your nav wordmark or name®')}
-          ${listField(`projects.${i}.discRim`, 'Text around the rim', p.discRim || '', 'text', 'Empty = Designed by · first service · year · wordmark')}
           ${listField(`projects.${i}.discInk`, 'Disc text colour', `<select class="f" data-path="projects.${i}.discInk"><option value="black" ${p.discInk !== 'white' ? 'selected' : ''}>Black</option><option value="white" ${p.discInk === 'white' ? 'selected' : ''}>White</option></select>`, 'select')}
           ${imageRow({ label: 'Disc art (square image, GIF or looping video, printed on the disc — replaces the generated cover)' }, `projects.${i}.disc`, p.disc, !!p.disc, 'path', `data-ipath="projects.${i}.disc"`)}
           ${imageRow({ label: 'Hero image (full-bleed at the top of the project page, behind the name, summary and services; also used on the disc if there is no disc art)' }, `projects.${i}.image`, p.image, !!p.image, 'path', `data-ipath="projects.${i}.image"`)}
@@ -892,7 +891,6 @@ const DATA = /*__DATA__*/null;
         <div style="flex:1;min-width:240px;display:flex;flex-direction:column;gap:12px">
           <label class="lbl">Title on the disc<input class="f" id="dk-title" value="${esc(p.discTitle || '')}" placeholder="${esc(d.title)}"></label>
           <label class="lbl">Small wordmark under the title<input class="f" id="dk-mark" value="${esc(p.discMark || '')}" placeholder="${esc(d.mark)}"></label>
-          <label class="lbl">Text around the rim<textarea class="f" id="dk-rim" rows="2" style="min-height:0;flex:none;font:500 14px/1.5 var(--text)" placeholder="${esc(d.rim)}">${esc(p.discRim || '')}</textarea></label>
           <div class="lbl">Text colour<div style="display:flex;gap:8px;margin-top:6px" role="radiogroup" aria-label="Text colour">
             <label class="btn ghost small" style="gap:8px;cursor:pointer"><input type="radio" name="dk-ink" value="black" ${p.discInk !== 'white' ? 'checked' : ''}><span style="width:14px;height:14px;border-radius:50%;background:#000;border:1px solid #888"></span>Black</label>
             <label class="btn ghost small" style="gap:8px;cursor:pointer"><input type="radio" name="dk-ink" value="white" ${p.discInk === 'white' ? 'checked' : ''}><span style="width:14px;height:14px;border-radius:50%;background:#fff;border:1px solid #888"></span>White</label>
@@ -912,7 +910,7 @@ const DATA = /*__DATA__*/null;
       const my = ++tick, w = $('cv-frame')?.contentWindow, cvs = $('dk-prev'); if (!cvs) return;
       const ctx = cvs.getContext('2d');
       if (!w || !w.__drawDiscArt) { ctx.clearRect(0, 0, 520, 520); return; }
-      const item = { title: $('dk-title').value || d.title, mark: $('dk-mark').value || d.mark, rim: $('dk-rim').value || d.rim, art: displayUrl(art || p.image || ''), ink: inkVal() };
+      const item = { title: $('dk-title').value || d.title, mark: $('dk-mark').value || d.mark, art: displayUrl(art || p.image || ''), ink: inkVal() };
       try {
         const c = await w.__drawDiscArt(item, i);
         if (my !== tick || !$('dk-prev')) return;
@@ -922,7 +920,7 @@ const DATA = /*__DATA__*/null;
       } catch (e) {}
     };
     let t2 = 0; const later = () => { clearTimeout(t2); t2 = setTimeout(preview, 150); };
-    const FIELDS = ['dk-title', 'dk-mark', 'dk-rim'];
+    const FIELDS = ['dk-title', 'dk-mark'];
     // (re)attach every handler — the image picker borrows the dialog, so the panel is rebuilt after it
     const bind = () => {
       FIELDS.forEach(id => $(id).addEventListener('input', later));
@@ -940,7 +938,7 @@ const DATA = /*__DATA__*/null;
       };
       $('dk-save').onclick = async () => {
         const set = (k, v) => { if (v) p[k] = v; else delete p[k]; };
-        set('discTitle', $('dk-title').value.trim()); set('discMark', $('dk-mark').value.trim()); set('discRim', $('dk-rim').value.trim());
+        set('discTitle', $('dk-title').value.trim()); set('discMark', $('dk-mark').value.trim());
         p.discInk = inkVal();
         p.disc = art;
         root.innerHTML = '';
