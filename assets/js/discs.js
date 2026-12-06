@@ -728,6 +728,9 @@ async function initGallery(el) {
 
   /* ---- frame loop ---- */
   function wake(n = 2) { forceFrames = Math.max(forceFrames, n); if (!raf && ready && inView && !document.hidden) { lastFrame = performance.now(); renderedLast = false; raf = requestAnimationFrame(frame); } }
+  // far discs fade into the page colour: follow the light / dark theme
+  const themeFog = () => { const c = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(); if (scene.fog && c) scene.fog.color.set(c); };
+  themeFog(); addEventListener('themechange', () => { themeFog(); wake(2); });
   function frame(now) {
     raf = 0;
     if (!inView || document.hidden) return;

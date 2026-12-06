@@ -49,7 +49,7 @@
   try { sessionStorage.setItem('introSeen', '1'); } catch (e) {}
 
   // stagger order for the masked UI: logo, menu, clock, ©
-  document.querySelectorAll('.viewport .nav .logo, .viewport .nav .menu a, .viewport .clock > span, .hero-name .copy')
+  document.querySelectorAll('.viewport .nav .logo, .viewport .nav .menu a, .viewport .nav .theme-tg, .viewport .clock > span, .hero-name .copy')
     .forEach((el, i) => el.style.setProperty('--k', i));
 
   const lock = on => {

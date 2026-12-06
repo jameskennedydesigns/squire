@@ -104,11 +104,24 @@
         <a href="portfolio.html" data-roll data-cursor="hidden" data-ckey="global.nav.portfolio">${esc(T('global.nav.portfolio', 'Portfolio'))}</a>
         <a href="studio.html" data-roll data-cursor="hidden" data-ckey="global.nav.studio">${esc(T('global.nav.studio', 'Studio'))}</a>
         <a href="feed.html" data-roll data-cursor="hidden" data-ckey="global.nav.feed">${esc(T('global.nav.feed', 'Feed'))}</a>
-        <a href="contact.html" data-roll data-cursor="hidden" data-ckey="global.nav.contact">${esc(T('global.nav.contact', 'Contact'))}</a>
+        <span class="menu-end"><a href="contact.html" data-roll data-cursor="hidden" data-ckey="global.nav.contact">${esc(T('global.nav.contact', 'Contact'))}</a><button class="theme-tg" type="button" data-cursor="hidden" aria-label="Dark theme" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button></span>
       </div></section>
     </nav>
     <div class="clock" aria-label="Local time"><span class="loc" data-cpath="location">${S.location}</span><span class="tm"></span></div>`;
   document.body.prepend(vp);
+
+  /* ---- Light / dark theme (nav toggle, remembered in this browser) ------- */
+  const tg = $('.theme-tg', vp), root = document.documentElement;
+  const syncTg = () => { const d = root.dataset.theme === 'dark'; tg.setAttribute('aria-pressed', String(d)); };
+  syncTg();
+  tg.addEventListener('click', () => {
+    const dark = root.dataset.theme !== 'dark';
+    root.classList.add('theme-anim'); clearTimeout(tg._t); tg._t = setTimeout(() => root.classList.remove('theme-anim'), 600);
+    if (dark) root.dataset.theme = 'dark'; else delete root.dataset.theme;
+    try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (e) {}
+    syncTg();
+    dispatchEvent(new Event('themechange'));
+  });
 
   /* ---- Clock ------------------------------------------------------------- */
   const tm = $('.clock .tm', vp);
