@@ -280,6 +280,9 @@ a{color:inherit}
 .case-row:not(.portraits) .case-wide{aspect-ratio:auto;min-height:0}
 .case-block>img,.case-block>video{display:block;width:100%;height:100%;object-fit:cover}
 .case-block.contain{background:#111}
+.case-empty{display:grid;place-items:center;background:#f1f1f1;outline:1px dashed #b9b9b9;outline-offset:-1px}
+.case-empty span,.case-empty-label{font:500 11px/1 var(--sans);letter-spacing:.04em;text-transform:uppercase;color:#8a8a8a}
+.case-empty-label{position:absolute;inset:0;display:grid;place-items:center;color:#9a9a9a}
 .case-block.contain>img,.case-block.contain>video{object-fit:contain}
 .case-panel{background:#1c1c1c;padding:30px;display:flex;flex-direction:column;justify-content:space-between;gap:30px;border-radius:20px;color:var(--dim)}
 .case-panel p{align-self:flex-end;max-width:320px;margin:0;font:500 14px/1.08 var(--sans);letter-spacing:-.04em;white-space:pre-line}

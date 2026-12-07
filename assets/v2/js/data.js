@@ -63,6 +63,8 @@ export const PROJECTS = (S.projects || []).slice(0, 6).map((p, index) => {
   const count = Math.max(8, +c.galleryCount || 0);
   for (let i = 1; i <= count; i++) if (c['gallery' + i]) { media.push(c['gallery' + i]); mediaKeys.push('gallery' + i); }
   ['image3', 'image4', 'image5'].forEach(k => { if (c[k]) { media.push(c[k]); mediaKeys.push(k); } });
+  // the image slots still free, in order (shown as placeholders while editing)
+  const freeKeys = [...Array.from({ length: 8 }, (_, i) => 'gallery' + (i + 1)), 'image3', 'image4', 'image5'].filter(k => !c[k]);
   return {
     index, slug: p.slug, title: p.title || 'Project', year: p.year || '',
     services: split(p.services), summary: p.summary || '',
@@ -72,7 +74,7 @@ export const PROJECTS = (S.projects || []).slice(0, 6).map((p, index) => {
     resultsIntro: c.resultsIntro || '', credits: c.credits || '', more: c.more || '', refs: c.refs || '',
     liveUrl: c.liveUrl || '', sourceUrl: c.sourceUrl || '',
     stats: [1, 2, 3, 4].map(i => ({ n: i, value: c[`stat${i}Value`], label: c[`stat${i}Label`] })).filter(s => s.value),
-    media, mediaKeys
+    media, mediaKeys, freeKeys
   };
 });
 

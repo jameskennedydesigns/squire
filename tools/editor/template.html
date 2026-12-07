@@ -1183,6 +1183,9 @@ const DATA = /*__DATA__*/null;
     if (m) {
       const i = Math.max(0, state.site.projects.findIndex(p => p.slug === slug));
       setPath(m[1] === 'cover' ? `projects.${i}.image` : `projects.${i}.case.${m[1]}`, ref || '');
+      // a gallery image past the form's block count: raise the count (4, 6 or 8) so the form lists it too
+      const g = /^gallery(\d+)$/.exec(m[1]), c = (state.site.projects[i] || {}).case;
+      if (g && ref && c) { const need = [4, 6, 8].find(n => n >= +g[1]) || 8; if ((+c.galleryCount || 4) < need) c.galleryCount = String(need); }
     } else if (ref === undefined) delete state.images[spec];
     else state.images[spec] = ref;
     const ok = await saveNow();

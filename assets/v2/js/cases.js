@@ -12,7 +12,12 @@ function mediaTag(src, alt, eager = false) {
   const url = /\.gif(\?|$)/i.test(src) ? src : (still(src, 'l') || src);
   return `<img ${eager ? 'src' : 'data-src'}="${esc(url)}" alt="${esc(alt)}" decoding="async">`;
 }
-const figure = (src, alt, key, cls = 'case-wide') => src ? `<figure class="case-block ${cls}" data-cv-img="@pimg:${key}">${mediaTag(src, alt)}</figure>` : '';
+// In the Site Editor's edit mode, empty image slots show as placeholders you can click to fill.
+const EDITING = !!(window.CV && window.CV.still);
+const slotName = key => key.replace(/^gallery(\d+)$/, 'Gallery image $1').replace(/^image(\d)$/, 'Extra image $1');
+const figure = (src, alt, key, cls = 'case-wide') => src
+  ? `<figure class="case-block ${cls}" data-cv-img="@pimg:${key}">${mediaTag(src, alt)}</figure>`
+  : EDITING && key ? `<figure class="case-block ${cls} case-empty" data-cv-img="@pimg:${key}"><span>Add image · ${esc(slotName(key))}</span></figure>` : '';
 const panel = (text, field, heading, headingKey) => text ? `<div class="case-block case-panel"><p data-cv="@case:${field}">${esc(text)}</p><h2 data-cv="${headingKey}">${esc(heading)}</h2></div>` : '';
 const paragraph = (text, field, label = '', labelKey = '') => text ? `<section class="case-block case-paragraph" ${field ? `data-cv="@case:${field}${labelKey ? ',' + labelKey : ''}"` : ''}>${label ? `<h2>${esc(label)}</h2>` : ''}<p>${esc(text)}</p></section>` : '';
 
@@ -24,7 +29,8 @@ const sections = md => String(md || '').split(/^##\s+/m).map(s => s.trim()).filt
 const linkify = text => esc(text).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
 
 function page(p, i) {
-  const m = p.media.map((src, j) => ({ src, key: p.mediaKeys[j] })), take = () => m.shift() || {};
+  const m = p.media.map((src, j) => ({ src, key: p.mediaKeys[j] })), free = [...p.freeKeys];
+  const take = () => m.shift() || (EDITING && free.length ? { src: '', key: free.shift() } : {});
   const alt = n => `${p.title} — ${n}`;
   const fig = (x, n, cls) => figure(x.src, alt(n), x.key, cls);
   const cover = p.cover;
@@ -41,15 +47,16 @@ function page(p, i) {
   rows.push(a.src && b.src ? `<div class="case-row portraits">${fig(a, 'detail')}${fig(b, 'detail')}</div>` : fig(a, 'showcase') + fig(b, 'showcase'));
   rows.push(paragraph(p.outcome, 'outcome', p.resultsIntro || CASE.outcome, p.resultsIntro ? '@case:resultsIntro' : 'scenes.case.outcome'));
   if (p.stats.length) rows.push(`<div class="case-stats">${p.stats.map(s => `<div class="case-block case-stat" data-cv="@case:stat${s.n}Value,@case:stat${s.n}Label"><strong>${esc(s.value)}</strong><span>${esc(s.label)}</span></div>`).join('')}</div>`);
-  sections(p.more).forEach(s => { rows.push(paragraph(s.body, 'more', s.head)); const x = take(); if (x.src) rows.push(fig(x, 'showcase')); });
+  sections(p.more).forEach(s => { rows.push(paragraph(s.body, 'more', s.head)); const x = take(); if (x.key) rows.push(fig(x, 'showcase')); });
   while (m.length) rows.push(fig(take(), 'showcase'));
+  if (EDITING && free.length) rows.push(fig({ src: '', key: free.shift() }, 'showcase'));   // room for one more
   const refs = sections(p.refs);
   const links = [p.liveUrl && `<a href="${esc(p.liveUrl)}" target="_blank" rel="noopener" data-cv="scenes.case.live,@case:liveUrl">${esc(CASE.live)}</a>`, p.sourceUrl && `<a href="${esc(p.sourceUrl)}" target="_blank" rel="noopener" data-cv="scenes.case.source,@case:sourceUrl">${esc(CASE.source)}</a>`].filter(Boolean).join('');
   const next = PROJECTS[(i + 1) % PROJECTS.length];
   const studio = p.resultsIntro && /through/i.test(p.resultsIntro) ? p.resultsIntro.replace(/^Delivered through\s*/i, '') : '';
   return `<article class="case-page" data-case="${esc(p.slug)}" data-cv-p="${esc(p.slug)}" hidden>
     <div class="case-hero">
-      <figure class="case-cover" data-cv-img="@pimg:cover">${cover ? mediaTag(cover, alt('cover'), !isVideo(cover)) : ''}</figure>
+      <figure class="case-cover" data-cv-img="@pimg:cover">${cover ? mediaTag(cover, alt('cover'), !isVideo(cover)) : EDITING ? '<span class="case-empty-label">Add hero image</span>' : ''}</figure>
       <section class="case-description">
         <p class="case-intro" data-cv="@card:summary">${esc(p.summary)}</p>
         <dl class="case-meta" data-cv="@card:year,@card:services,scenes.case.year,scenes.case.services">${p.year ? `<dt>${esc(CASE.year)}</dt><dd>${esc(p.year)}</dd>` : ''}${p.services.length ? `<dt>${esc(CASE.services)}</dt><dd>${esc(p.services.join(', '))}</dd>` : ''}${studio ? `<dt>${esc(CASE.studio)}</dt><dd>${esc(studio)}</dd>` : ''}</dl>
