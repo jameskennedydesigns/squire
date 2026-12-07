@@ -174,6 +174,12 @@ nav.pages .grp:first-child{margin-top:4px}
 .cv-pop .fld>span{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;color:var(--muted)}
 .cv-pop .fld textarea{resize:vertical;min-height:40px}
 .cv-pop .fld .linkbtn{font-size:12px}
+.box.hist{max-width:720px}
+.hist-list{list-style:none;margin:0;padding:0;max-height:52vh;overflow:auto;border-top:1px solid var(--line)}
+.hist-list li{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
+.hist-list li div:first-child{display:flex;flex-direction:column;gap:3px;min-width:0}
+.hist-list li span{font-size:12px;color:var(--muted)}
+.hist-acts{display:flex;gap:14px;align-items:center;flex-shrink:0}
 .pick.set{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
 .pick.set button{display:flex;flex-direction:column;gap:6px;align-items:stretch;padding:0;border:0;background:none;aspect-ratio:auto;overflow:visible;cursor:pointer;text-align:left;font:inherit;color:inherit}
 .pick.set .t{aspect-ratio:4/3;overflow:hidden;background:var(--ph);display:grid;place-items:center;color:var(--muted);font-size:12px}
@@ -193,6 +199,7 @@ nav.pages .grp:first-child{margin-top:4px}
   <a class="btn small" href="#canvas" id="btn-canvas">Edit on canvas</a>
   <a class="btn ghost small" href="https://design-portfolio-eta-peach.vercel.app" target="_blank" rel="noopener">Live site ↗</a>
   <span class="count"><b id="nchanged">0</b> edits</span>
+  <button class="btn ghost small" id="btn-history" type="button">History</button>
   <button class="btn ghost small" id="btn-copy" type="button">View code</button>
   <button class="btn" id="btn-export" type="button"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,124.69V32a8,8,0,0,0-16,0v92.69L93.66,98.34a8,8,0,0,0-11.32,11.32Z"/></svg>Export content.js</button>
 </div></header>
@@ -231,6 +238,7 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
   let saved = null;        // the state the database is known to hold (null = no document yet)
   let lastSeen = 0;        // updatedAt of that state
   let inFlight = null, again = false, deferRender = false;
+  let sessionKept = false, retryIn = 0, retryTimer = null;
   const DRAFT = 'site-editor-draft';
 
   // The new site, scene by scene (assets/v2/js/fields.js), then the classic pages it replaced.
@@ -312,8 +320,30 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
     ['text', 'links', 'images'].forEach(g => { for (const k in (d[g] || {})) { if (d[g][k] === null) delete state[g][k]; else state[g][k] = d[g][k]; } });
     Object.assign(state.site, d.site || {});
   }
-  // a draft holds only the CHANGES since the loaded content, so restoring it can never reset other fields
-  const keepDraft = () => { if (!booted || !saved) return; try { localStorage.setItem(DRAFT, JSON.stringify({ at: Date.now(), base: lastSeen, diff: changes() })); } catch (e) {} };
+  // a draft holds only the CHANGES since the loaded content (and what each field held before),
+  // so restoring it can never reset other fields or quietly undo someone else's newer save
+  const valueIn = (content, g, k) => { const v = content ? (g === 'site' ? (content.site || {})[k] : (content[g] || {})[k]) : undefined; return v === undefined ? null : v; };
+  function wasFor(diff, base) {
+    const was = {};
+    for (const g in diff) { if (g === 'updatedAt') continue; was[g] = {}; for (const k in diff[g]) was[g][k] = valueIn(base, g, k); }
+    return was;
+  }
+  const keepDraft = () => { if (!booted || !saved) return; try { const diff = changes(); localStorage.setItem(DRAFT, JSON.stringify({ at: Date.now(), base: lastSeen, diff, was: diff ? wasFor(diff, saved) : null })); } catch (e) {} };
+  // Split a draft against what the database now holds: edits to fields nobody else has touched since
+  // are safe to re-apply; the rest clash with a newer save and are kept as a version instead of dropped.
+  function splitDraft(dr) {
+    const ok = {}, clash = {}; let nOk = 0, nClash = 0;
+    for (const g in dr.diff || {}) {
+      if (g === 'updatedAt') continue;
+      for (const k in dr.diff[g]) {
+        const mine = dr.diff[g][k], now = valueIn(saved, g, k);
+        if (same(now, mine === undefined ? null : mine)) continue;                       // already there
+        const safe = dr.was ? same(now, (dr.was[g] || {})[k] ?? null) : dr.at > lastSeen;   // old drafts: trust only if newer
+        const into = safe ? ok : clash; (into[g] = into[g] || {})[k] = mine; safe ? nOk++ : nClash++;
+      }
+    }
+    return { ok, clash, nOk, nClash };
+  }
   const clearDraft = () => { try { localStorage.removeItem(DRAFT); } catch (e) {} };
   function scheduleSave() {
     if (!booted) return;   // never save the defaults shown while loading
@@ -348,28 +378,35 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
     const timed = p => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout', message: 'The database did not answer within 20 seconds.' }), 20000))]);
     inFlight = (async () => {
       try {
-        if (bigReset) { await backup('before-reset-' + at, saved); report('big-reset', { resets }); }
+        // the content as it was before this visit's first change is kept as a version, once per visit
+        if (saved && !sessionKept) { sessionKept = true; await loadHistory(); await keepVersion(nextSnapSlot(), saved, 'Before your edits this visit', 'snap'); }
+        if (bigReset) { await keepVersion('backup-before-reset-' + at, saved, 'Before ' + resets + ' fields were reset at once', 'reset'); report('big-reset', { resets }); }
         if (saved) {
           try { await timed(docRef.update(plain(diff))); }
           catch (e1) {
-            // a merge the database refuses: fall back to writing the whole document
+            // a merge the database refuses: fall back to writing the whole document (kept as a version first)
             if (e1 && /not_granted|revoked/.test(e1.code || '')) throw e1;
             console.warn('[editor] merge save refused, saving the whole document instead:', e1);
+            await keepVersion('backup-before-full-' + at, saved, 'Before a full save', 'reset');
             await timed(docRef.set(plain(full)));
           }
         } else await timed(docRef.set(plain(full)));
-        saved = sent; lastSeen = at;
+        saved = sent; lastSeen = at; retryIn = 0;
         if (!reportedOk) { reportedOk = true; report('save-ok', { diffKeys: Object.keys(diff || {}) }); }
         if (!again && same(current4(), sent)) { pending = false; clearDraft(); setStatus('saved', 'Saved'); }
+        autoSnapshot();
       } catch (e) {
         again = false;
-        keepDraft();                                   // restored and retried on the next visit
+        keepDraft();                                   // restored on the next visit if retries don't get through
+        // try again by itself: 10 s, 20 s, 40 s… up to every 2 minutes
+        retryIn = Math.min(120000, (retryIn || 5000) * 2);
+        if (!/not_granted|revoked/.test((e && e.code) || '')) { clearTimeout(retryTimer); retryTimer = setTimeout(() => { if (pending) save(); }, retryIn); }
         console.error('[editor] save failed:', e);
         report('save-failed', { error: errInfo(e), diffKeys: Object.keys(diff || {}) });
         const code = (e && e.code) || 'unknown', msg = (e && e.message) || '';
         setStatus('error', code === 'not_granted' ? 'View only' : 'Not saved');
         toast(code === 'not_granted' ? 'You can view this editor but not save changes.'
-          : `Couldn’t save (${code}${msg ? ': ' + msg : ''}). Your edits are kept in this browser and retried on your next edit.`, 9000);
+          : `Couldn’t save (${code}${msg ? ': ' + msg : ''}). Your edits are kept in this browser and retried automatically.`, 9000);
       } finally {
         inFlight = null;
         if (again) { again = false; save(); }
@@ -377,8 +414,12 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
     })();
     return inFlight;
   }
-  // leaving or refreshing: send anything still waiting
+  // leaving or refreshing: send anything still waiting, and ask first if something hasn't saved
   addEventListener('pagehide', () => { if (pending) save(); });
+  addEventListener('beforeunload', e => {
+    const st = document.getElementById('status').dataset.s;
+    if (pending || inFlight || st === 'error') { keepDraft(); e.preventDefault(); e.returnValue = ''; }
+  });
   document.addEventListener('visibilitychange', () => { if (document.hidden && pending) save(); });
   const clean = o => { const r = {}; for (const k in (o || {})) if (o[k] !== null && o[k] !== undefined) r[k] = o[k]; return r; };
   function load(p) {
@@ -398,7 +439,7 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
     if (!assets || reports >= 6) return;
     reports++;
     try {
-      const note = { event, detail, at: new Date().toISOString(), editor: 'v13', mode, db: !!db, docRef: !!docRef, saved: !!saved, lastSeen, canvas: location.hash === '#canvas', ua: navigator.userAgent };
+      const note = { event, detail, at: new Date().toISOString(), editor: 'v14', mode, db: !!db, docRef: !!docRef, saved: !!saved, lastSeen, canvas: location.hash === '#canvas', ua: navigator.userAgent };
       await assets.upload(new Blob([JSON.stringify(note, null, 1)], { type: 'application/json' }), { type: 'application/json' });
     } catch (e) {}
   }
@@ -412,61 +453,147 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
     if (!db) report('no-db', { hasClaude: !!window.claude });
     if (assets) assets.list().then(r => (r.assets || []).forEach(a => { assetTypes[a.id] = a.contentType; })).catch(() => {});
     if (db) {
-      docRef = db.doc('editor/content');
       const timer = setTimeout(() => setStatus('error', 'Still connecting…'), 10000);
-      let readOk = false;
-      try {
-        const snap = await docRef.get();
-        readOk = true;
-        clearTimeout(timer);
-        if (snap.exists) { const d = snap.data(); load(d); saved = current4(); lastSeen = d.updatedAt || 0; }
-        setStatus('saved', snap.exists ? 'Saved' : 'Ready');
-        if (snap.exists) dailyBackup();
-        // edits from a refresh that happened before they finished saving: only the changed
-        // fields are re-applied on top of the saved content (old whole-state drafts are dropped)
-        booted = true;
-        try {
-          const dr = JSON.parse(localStorage.getItem(DRAFT) || 'null');
-          if (dr && dr.diff && dr.at > lastSeen && saved) {
-            applyChanges(dr.diff);
-            if (changes()) { scheduleSave(); setTimeout(() => toast('Restored edits that hadn’t finished saving.'), 400); } else clearDraft();
-          } else clearDraft();
-        } catch (e) {}
-        // someone else saved (another tab or device): take theirs, keep our unsaved edits on top.
-        // Cached copies and our own writes are ignored, so an old copy can't replace newer work.
-        docRef.onSnapshot(s => {
-          if (!s.exists || s.metadata.fromCache || s.metadata.hasPendingWrites) return;
-          const d = s.data();
-          if (!d.updatedAt || d.updatedAt <= lastSeen || inFlight) return;
-          const mine = changes();
-          load(d); saved = current4(); lastSeen = d.updatedAt;
-          if (mine) applyChanges(mine);
-          const a = document.activeElement;
-          if (a && main.contains(a) && a.matches('input, textarea, select')) deferRender = true; else render();
-        }, () => {});
-        main.addEventListener('focusout', () => { if (deferRender) { deferRender = false; setTimeout(() => { if (!main.contains(document.activeElement)) render(); }, 0); } });
-      } catch (e) {
-        clearTimeout(timer);
-        // only a failed READ means the database is unreachable; anything else is a bug to report, not a reason to stop saving
-        if (!readOk) { report('boot-read-failed', errInfo(e)); docRef = null; localMode(); }
-        else report('boot-after-read-error', errInfo(e));
-      }
+      let snap = null;
+      try { snap = await within(20000, db.doc('editor/content').get()); }
+      catch (e) { report('boot-read-failed', errInfo(e)); }
+      clearTimeout(timer);
+      if (snap) { try { connect(snap); } catch (e) { report('boot-after-read-error', errInfo(e)); } }
+      else { localMode(); localBase = current4(); retryConnect(); }
     } else localMode();
     booted = true;
     render();
   }
-  // backups live next to the content: editor/backup-<day> (first visit each day) and
-  // editor/backup-before-reset-<time>; Claude can restore any of them
-  async function backup(id, content) {
-    if (!db || !content) return;
-    try { await db.doc('editor/backup-' + id).set(JSON.parse(JSON.stringify(Object.assign({}, content, { backedUpAt: Date.now(), from: lastSeen })))); }
-    catch (e) { report('backup-failed', errInfo(e)); }
+  /* ---- Safety net: versions ------------------------------------------------
+     Every version is a full copy of the content next to it in the database
+     (editor/<id>), listed in editor/history, and can be restored from the
+     History panel (or by Claude):
+       snap-0 … snap-11   rolling: before each visit's first edit, then every 20 minutes of editing
+       backup-<day>       the content as first opened each day, kept 14 days
+       backup-before-…    before a big reset, a full save or a restore (the last 10)
+       draft-<time>       unsaved edits that clashed with a newer save (the last 10)
+       anything older found on first run (e.g. backup-wiped-…) is kept for good  */
+  const HISTORY = 'editor/history', SLOTS = 12, SNAP_EVERY = 20 * 60 * 1000, DAYS_KEPT = 14, KEEP_EXTRA = 10;
+  let history = null, histQ = Promise.resolve();
+  // a write that never answers must not hold up the queue (or a save waiting on it)
+  const within = (ms, p) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout', message: 'No answer within ' + ms / 1000 + ' s' }), ms))]);
+  const editsIn = c => c ? Object.keys(c.text || {}).length + Object.keys(c.links || {}).length + Object.keys(c.images || {}).length : 0;
+  async function loadHistory() {
+    if (!db) return null;
+    if (history) return history;
+    try {
+      const snap = await db.doc(HISTORY).get();
+      if (snap.exists) history = JSON.parse(JSON.stringify(snap.data()));
+      else {
+        // first run: list the backups already there
+        const q = await db.collection('editor').get();
+        history = { entries: q.docs.filter(d => /^(backup-|snap-|draft-)/.test(d.id)).map(d => { const b = d.data() || {};
+          return { id: d.id, at: b.backedUpAt || b.updatedAt || 0, label: b.label || (/wiped/.test(d.id) ? 'Saved before an earlier wipe' : /^backup-\d{4}-\d\d-\d\d$/.test(d.id) ? 'As first opened that day' : 'Backup'),
+            // older one-off backups (like the one saved before an earlier wipe) are kept for good
+            kind: d.id.startsWith('snap-') ? 'snap' : /^backup-\d{4}-\d\d-\d\d$/.test(d.id) ? 'daily' : 'kept', edits: editsIn(b) }; }) };
+        await db.doc(HISTORY).set(history);
+      }
+      history.entries = history.entries || [];
+      return history;
+    } catch (e) { report('history-failed', errInfo(e)); return null; }
+  }
+  // the next rolling slot: an unused one, else the oldest
+  function nextSnapSlot() {
+    const snaps = ((history && history.entries) || []).filter(e => e.kind === 'snap');
+    for (let i = 0; i < SLOTS; i++) if (!snaps.some(e => e.id === 'snap-' + i)) return 'snap-' + i;
+    return snaps.slice().sort((a, b) => a.at - b.at)[0].id;
+  }
+  // write one version, then list it (one history write at a time); a failure is reported, never blocks saving
+  function keepVersion(id, content, label, kind) {
+    if (!db || !content) return Promise.resolve(false);
+    const job = histQ.then(() => within(20000, (async () => {
+      await loadHistory();
+      const at = Date.now();
+      await db.doc('editor/' + id).set(JSON.parse(JSON.stringify({ site: content.site, text: content.text, links: content.links, images: content.images, updatedAt: content.updatedAt || lastSeen, backedUpAt: at, from: lastSeen, label })));
+      if (!history) return true;
+      let list = history.entries.filter(e => e.id !== id);
+      list.push({ id, at, label, kind, edits: editsIn(content) });
+      // prune: daily copies older than 14 days, and all but the newest 10 of each one-off kind
+      const drop = list.filter(e => (e.kind === 'daily' && at - e.at > DAYS_KEPT * 864e5)
+        || (['reset', 'draft'].includes(e.kind) && list.filter(x => x.kind === e.kind && x.at > e.at).length >= KEEP_EXTRA));
+      for (const e of drop) { try { await db.doc('editor/' + e.id).delete(); } catch (err) {} }
+      list = list.filter(e => !drop.includes(e));
+      history = { entries: list, updatedAt: at };
+      await db.doc(HISTORY).set(JSON.parse(JSON.stringify(history)));
+      return true;
+    })())).catch(e => { report('backup-failed', errInfo(e)); return false; });
+    histQ = job;
+    return job;
+  }
+  // while editing: a rolling copy at most every 20 minutes
+  function autoSnapshot() {
+    if (!history || !saved) return;
+    const last = Math.max(0, ...history.entries.filter(e => e.kind === 'snap').map(e => e.at));
+    if (Date.now() - last > SNAP_EVERY) keepVersion(nextSnapSlot(), saved, 'While you were editing', 'snap');
   }
   async function dailyBackup() {
-    try {
-      const day = new Date().toISOString().slice(0, 10), ref = db.doc('editor/backup-' + day);
-      if (!(await ref.get()).exists) await backup(day, saved);
-    } catch (e) { report('backup-failed', errInfo(e)); }
+    await loadHistory();
+    const day = new Date().toISOString().slice(0, 10);
+    if (!history || !history.entries.some(e => e.id === 'backup-' + day)) keepVersion('backup-' + day, saved, 'As first opened that day', 'daily');
+  }
+  // Connected: take the database's content, put back any edits this browser still holds, then follow
+  // other tabs and devices live. Used on load and when a connection that failed at load comes back.
+  let localBase = null, live = false;
+  function connect(snap, offline) {
+    docRef = db.doc('editor/content'); mode = 'db';
+    if (snap.exists) { const d = snap.data(); load(d); saved = current4(); lastSeen = d.updatedAt || 0; }
+    else { saved = null; lastSeen = 0; }
+    setStatus('saved', snap.exists ? 'Saved' : 'Ready');
+    booted = true;
+    if (snap.exists) dailyBackup();
+    const drafts = [];
+    try { const dr = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (dr && dr.diff) drafts.push(dr); } catch (e) {}
+    if (offline) drafts.push(offline);
+    let restored = 0, clashed = 0;
+    for (const dr of drafts) {
+      if (!saved) { applyChanges(dr.diff); restored++; continue; }
+      const { ok, clash, nOk, nClash } = splitDraft(dr);
+      if (nOk) { applyChanges(ok); restored += nOk; }
+      if (nClash) {
+        // edits a newer save replaced: kept whole, as a version you can restore from History
+        const keep = clone(saved); const cur = state; state = keep; applyChanges(clash); state = cur;
+        keepVersion('draft-' + (dr.at || Date.now()), keep, 'Unsaved edits from ' + new Date(dr.at || Date.now()).toLocaleString() + ' (a newer save replaced ' + nClash + ')', 'draft');
+        clashed += nClash;
+      }
+    }
+    clearDraft();
+    if (changes()) scheduleSave();
+    if (restored || clashed) setTimeout(() => toast((restored ? `Restored ${restored} edit${restored > 1 ? 's' : ''} that hadn’t finished saving. ` : '')
+      + (clashed ? `${clashed} older edit${clashed > 1 ? 's' : ''} clashed with a newer save and ${clashed > 1 ? 'were' : 'was'} kept in History.` : ''), 7000), 400);
+    if (live) return;
+    live = true;
+    // someone else saved (another tab or device): take theirs, keep our unsaved edits on top.
+    // Cached copies and our own writes are ignored, so an old copy can't replace newer work.
+    docRef.onSnapshot(s => {
+      if (!s.exists || s.metadata.fromCache || s.metadata.hasPendingWrites) return;
+      const d = s.data();
+      if (!d.updatedAt || d.updatedAt <= lastSeen || inFlight) return;
+      const mine = changes();
+      load(d); saved = current4(); lastSeen = d.updatedAt;
+      if (mine) applyChanges(mine);
+      const a = document.activeElement;
+      if (a && main.contains(a) && a.matches('input, textarea, select')) deferRender = true; else render();
+    }, () => {});
+    main.addEventListener('focusout', () => { if (deferRender) { deferRender = false; setTimeout(() => { if (!main.contains(document.activeElement)) render(); }, 0); } });
+  }
+  // the database couldn't be read at load: keep trying; edits made meanwhile are merged in when it answers
+  function retryConnect(wait = 15000) {
+    setTimeout(async () => {
+      let snap = null;
+      try { snap = await within(15000, db.doc('editor/content').get()); } catch (e) {}
+      if (!snap) { retryConnect(Math.min(wait * 2, 120000)); return; }
+      const before = saved; saved = localBase;
+      const diff = changes(), offline = diff && { at: Date.now(), diff, was: wasFor(diff, localBase) };
+      saved = before;
+      connect(snap, offline);
+      render(); if (canvasMounted) cvLoad(true);
+      toast('Reconnected to the editor’s database' + (offline ? ' — your edits from this browser are being saved.' : '.'), 6000);
+    }, wait);
   }
   function localMode() {
     try { const s = localStorage.getItem('site-editor-content'); if (s) load(JSON.parse(s)); } catch (e) {}
@@ -1572,10 +1699,62 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
     } finally { btn.disabled = false; }
   });
   document.getElementById('btn-copy').addEventListener('click', async () => showCode(await buildFile()));
-  function showCode(file) {
+  /* ---- History: see, restore or download any kept version ----------------- */
+  const when = t => { const d = new Date(t), m = Math.round((Date.now() - t) / 60000);
+    const rel = m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago';
+    return `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} · ${rel}`; };
+  async function saveJson(name, content) {
+    const data = JSON.stringify({ site: content.site, text: content.text, links: content.links, images: content.images, updatedAt: content.updatedAt || null, label: content.label || null }, null, 1);
+    if (downloads) {
+      try { const r = await downloads.save({ filename: name, data }); if (r && r.status === 'saved') { toast('Saved ' + name); return; } if (r && r.status === 'dismissed') return; }
+      catch (e) { if (e && e.code === 'dismissed') return; }
+    }
+    showCode(data, name);
+  }
+  async function openHistory() {
+    const root = document.getElementById('modal-root');
+    const shell = body => { root.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="hs"><div class="box hist">
+      <h2 id="hs">History</h2>
+      <p class="hint" style="margin:0">Every change saves as you go. The editor also keeps full copies of your content: one before each visit’s first edit, one every 20 minutes while you edit, one a day (kept 14 days), and one before any big reset or restore. Restoring keeps a copy of what you have now first, so it can be undone.</p>
+      ${body}
+      <div class="acts"><button class="btn ghost small" type="button" id="hs-dl">Download everything now (.json)</button><button class="btn small" type="button" id="hs-close">Close</button></div></div></div>`;
+      root.querySelector('.modal').onclick = e => { if (e.target.classList.contains('modal') || e.target.id === 'hs-close') root.innerHTML = ''; };
+      document.getElementById('hs-dl').onclick = () => saveJson('site-editor-' + new Date().toISOString().slice(0, 10) + '.json', current4());
+    };
+    if (!db || !docRef) { shell('<p class="hint">Version history needs the editor’s database, which isn’t connected here. Your edits are being kept in this browser; download a copy to be safe.</p>'); return; }
+    shell('<p class="hint">Loading…</p>');
+    history = null; await loadHistory();
+    const list = ((history && history.entries) || []).slice().sort((a, b) => b.at - a.at);
+    shell(list.length ? `<ul class="hist-list">${list.map(e => `<li><div><b>${esc(e.label || 'Backup')}</b><span>${esc(when(e.at))} · ${e.edits ?? '?'} edits</span></div>
+      <div class="hist-acts"><button class="linkbtn" type="button" data-hdl="${esc(e.id)}">Download</button><button class="btn ghost small" type="button" data-hrestore="${esc(e.id)}">Restore</button></div></li>`).join('')}</ul>`
+      : '<p class="hint">No versions yet. The first one is kept when you make your first edit.</p>');
+    root.querySelector('.hist-list')?.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const id = b.dataset.hdl || b.dataset.hrestore, entry = list.find(x => x.id === id);
+      let d; try { const sn = await db.doc('editor/' + id).get(); d = sn.exists ? JSON.parse(JSON.stringify(sn.data())) : null; } catch (err) { d = null; }
+      if (!d) { toast('That version couldn’t be read. Try again in a moment.'); return; }
+      if (b.dataset.hdl) { saveJson('site-editor-' + id + '.json', d); return; }
+      if (!b.dataset.confirm) { b.dataset.confirm = '1'; b.textContent = 'Click again to restore'; b.classList.remove('ghost'); return; }
+      b.disabled = true; b.textContent = 'Restoring…';
+      await restoreVersion(d, entry);
+      root.innerHTML = '';
+    });
+  }
+  async function restoreVersion(d, entry) {
+    await saveNow();                                                     // anything waiting goes in first
+    const ok = await keepVersion('backup-before-restore-' + Date.now(), saved || current4(), 'Before restoring “' + ((entry && entry.label) || 'a version') + '”', 'reset');
+    if (!ok) { toast('Couldn’t keep a copy of the current version, so nothing was restored. Try again in a moment.', 7000); return; }
+    const keep = { site: Object.assign(clone(DEF.site), d.site || {}), text: clean(d.text), links: clean(d.links), images: clean(d.images) };
+    state = keep;
+    scheduleSave(); await saveNow();
+    render(); if (canvasMounted) cvLoad(true);
+    toast('Restored. The version you had is in History if you want it back.', 7000);
+  }
+  document.getElementById('btn-history').addEventListener('click', openHistory);
+  function showCode(file, name) {
     const root = document.getElementById('modal-root');
     root.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="box">
-      <h2 id="mt">content.js</h2><p style="margin:0;color:var(--muted)">Replace <code>assets/js/content.js</code> in your site folder with this code.</p>
+      <h2 id="mt">${esc(name || 'content.js')}</h2><p style="margin:0;color:var(--muted)">${name ? 'A full copy of your content. Copy it and keep it somewhere safe; Claude can restore from it.' : 'Replace <code>assets/js/content.js</code> in your site folder with this code.'}</p>
       <textarea readonly id="code">${esc(file)}</textarea>
       <div class="acts"><button class="btn ghost" id="m-close" type="button">Close</button><button class="btn" id="m-copy" type="button">Copy code</button></div></div></div>`;
     const ta = document.getElementById('code');
