@@ -182,10 +182,83 @@ export const FIELDS = /*FIELDS*/[
 },
 {
 "scene": "Entry & opening",
-"section": "Reel",
-"key": "scenes.opening.reel",
-"label": "Background video (MP4, plays muted on a loop)",
-"default": "assets/v2/media/reel.mp4",
+"section": "Reel behind the notifications",
+"key": "scenes.opening.shot1",
+"label": "Shot 1",
+"default": "assets/v2/media/reel-shot1.mp4",
+"type": "image",
+"hint": "Played in order, on a loop. Videos play to their end; images show for 2 seconds. Remove a shot to drop it."
+},
+{
+"scene": "Entry & opening",
+"section": "Reel behind the notifications",
+"key": "scenes.opening.shot2",
+"label": "Shot 2",
+"default": "assets/v2/media/reel-shot2.mp4",
+"type": "image"
+},
+{
+"scene": "Entry & opening",
+"section": "Reel behind the notifications",
+"key": "scenes.opening.shot3",
+"label": "Shot 3",
+"default": "assets/v2/media/reel-shot3.mp4",
+"type": "image"
+},
+{
+"scene": "Entry & opening",
+"section": "Reel behind the notifications",
+"key": "scenes.opening.shot4",
+"label": "Shot 4",
+"default": "assets/v2/media/reel-shot4.mp4",
+"type": "image"
+},
+{
+"scene": "Entry & opening",
+"section": "Reel behind the notifications",
+"key": "scenes.opening.shot5",
+"label": "Shot 5",
+"default": "assets/v2/media/reel-shot5.mp4",
+"type": "image"
+},
+{
+"scene": "Entry & opening",
+"section": "Reel behind the notifications",
+"key": "scenes.opening.shot6",
+"label": "Shot 6",
+"default": "assets/v2/media/reel-shot6.mp4",
+"type": "image"
+},
+{
+"scene": "Entry & opening",
+"section": "Reel behind the notifications",
+"key": "scenes.opening.shot7",
+"label": "Shot 7",
+"default": "assets/v2/media/reel-shot7.mp4",
+"type": "image"
+},
+{
+"scene": "Entry & opening",
+"section": "Reel behind the notifications",
+"key": "scenes.opening.shot8",
+"label": "Shot 8",
+"default": "assets/v2/media/reel-shot8.mp4",
+"type": "image"
+},
+{
+"scene": "Entry & opening",
+"section": "Reel behind the notifications",
+"key": "scenes.opening.shot9",
+"label": "Shot 9",
+"default": "",
+"type": "image"
+},
+{
+"scene": "Entry & opening",
+"section": "Reel behind the notifications",
+"key": "scenes.opening.shot10",
+"label": "Shot 10",
+"default": "",
 "type": "image"
 },
 {

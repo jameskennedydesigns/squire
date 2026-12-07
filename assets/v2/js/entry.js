@@ -1,8 +1,8 @@
 // Entry: the photo resolves through three dither passes while assets load, the
-// wordmark fills with progress, then a single Enter button appears. A pixel
+// wordmark glitches into place with progress, then a single Enter button appears. A pixel
 // spotlight follows the mouse, and the photo slowly coarsens and refines.
-import { ENTRY, BRAND } from './data.js';
-import { ditherInto, BAYER, clamp, reducedMotion } from './effects.js';
+import { ENTRY, BRAND, OPENING } from './data.js';
+import { ditherInto, BAYER, clamp, reducedMotion, glitchText } from './effects.js';
 
 const asterisk = '<svg viewBox="0 0 11 12" aria-hidden="true"><path d="M5.5 0v12M0 3l11 6M0 9l11-6" stroke="currentColor" stroke-width="1.2"/></svg>';
 export { asterisk };
@@ -68,17 +68,20 @@ export async function runEntry({ stage, onEnter }) {
   addEventListener('resize', () => fitWordmark(mark));
 
   const assets = [image.decode(), document.fonts.load('500 16px "Inter Display"'), document.fonts.load('300 16px "Inter Display"'),
-    fetch('assets/v2/media/reel.mp4', { headers: { Range: 'bytes=0-400000' } }).catch(() => {})];
+    OPENING.shots[0] ? fetch(OPENING.shots[0].src, OPENING.shots[0].video ? { headers: { Range: 'bytes=0-400000' } } : {}).catch(() => {}) : null].filter(Boolean);
   let done = 0, ready = false, last = -1, timeout;
   Promise.race([Promise.allSettled(assets.map(p => Promise.resolve(p).finally(() => done++))), new Promise(r => (timeout = setTimeout(r, 4500)))])
     .then(() => { clearTimeout(timeout); ready = true; });
   const t0 = performance.now();
+  // the wordmark glitches in with progress (the buttons' mosaic), then becomes real text
+  const glitch = reduced ? null : glitchText(mark, mark.querySelector('.fill'));
+  let glitchAt = 0;
   await new Promise(resolve => {
     const frame = now => {
       const visual = Math.min(1, (now - t0) / (reduced ? 100 : 1600));
       const progress = Math.min(visual, ready ? 1 : done / assets.length * .95);
       entry.style.setProperty('--load-progress', `${progress * 100}%`);
-      mark.style.setProperty('--load-progress', `${progress * 100}%`);
+      if (glitch && now - glitchAt > 55) { glitch.set(Math.min(.97, progress)); glitchAt = now; }
       const step = Math.min(2, Math.floor(progress * 3));
       if (!reduced && image.complete && image.naturalWidth && step !== last) {
         ditherInto(canvas, image, { width: Math.min(stage.clientWidth, 1600) * 1, height: Math.min(stage.clientWidth, 1600) * stage.clientHeight / stage.clientWidth, cell: [4, 3, 2][step], levels: [6, 12, 24][step] });
@@ -89,6 +92,8 @@ export async function runEntry({ stage, onEnter }) {
     };
     requestAnimationFrame(frame);
   });
+  if (glitch) await glitch.finish();
+  mark.classList.add('mark-ready');
   image.style.opacity = '1';
   entry.classList.add('entry-ready');
   canvas.style.opacity = '0';

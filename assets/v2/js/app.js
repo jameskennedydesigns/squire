@@ -5,6 +5,7 @@ import { MESSAGES, OPENING, PROJECTS, BRAND, ENTRY, WORK, CASE } from './data.js
 import { setupButtonPixels, setupArrowReveals, setupSpotlight, grainURL, reducedMotion } from './effects.js';
 import { runEntry, asterisk } from './entry.js';
 import { createMoment } from './moment.js';
+import { createReel } from './reel.js';
 import { createDome } from './dome.js';
 import { createStory } from './story.js';
 import { createFinal } from './final.js';
@@ -17,12 +18,12 @@ const TIMING = { firstMessage: 1000, betweenMessages: 1900, settle: 600, arrival
 const stage = document.querySelector('.stage');
 const opening = document.querySelector('.opening'), nextScene = document.querySelector('.next-scene');
 const stack = document.querySelector('.notifications'), list = document.querySelector('.notification-list');
-const video = document.querySelector('.reel'), videoReveal = document.querySelector('.video-reveal');
+const reelHost = document.querySelector('.reel'), videoReveal = document.querySelector('.video-reveal');
+const video = createReel(reelHost, OPENING.shots);   // the shots behind the notifications
 const live = document.querySelector('.announcements'), storyRoot = document.querySelector('.story');
 
 document.querySelector('[data-slot="joy-label"]').innerHTML = `${asterisk}<span>${ENTRY.since}</span>`;
-if (OPENING.reel && !/assets\/v2\/media\/reel\.mp4$/.test(OPENING.reel)) { video.removeAttribute('poster'); video.innerHTML = ''; video.src = OPENING.reel; }
-video.dataset.cvImg = 'scenes.opening.reel';
+reelHost.dataset.cvImg = OPENING.keys.join(',');
 document.querySelector('.projects-back .btn-label').textContent = WORK.back;
 document.querySelector('.projects-next .btn-label').textContent = WORK.next;
 document.querySelector('.case-back [data-cv]').textContent = CASE.back;
@@ -179,7 +180,7 @@ function replay(fromEntry = false) {
   videoReveal.style.opacity = '1';
   videoReveal.style.background = fromEntry ? `url("${ENTRY.image}") 50% center / cover` : '#000';
   setPhase('arriving');
-  video.currentTime = 0;
+  video.restart();
   const run = generation;
   let revealed = false;
   const reveal = () => {
@@ -190,9 +191,7 @@ function replay(fromEntry = false) {
     fade.finished.then(() => { if (run === generation) videoReveal.style.background = '#000'; }).catch(() => {});
   };
   if (paused) reveal();
-  else if ('requestVideoFrameCallback' in video) video.requestVideoFrameCallback(reveal);
-  else if (video.readyState >= 2) reveal();
-  else video.addEventListener('loadeddata', reveal, { once: true });
+  else video.ready.then(reveal);
   setTimeout(reveal, 3000);
   if (!paused && !document.hidden) video.play().catch(() => {});
   elapsed = 0; tickAt = performance.now();

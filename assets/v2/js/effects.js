@@ -214,6 +214,84 @@ export function scatterAway(elements, delayFrom = 0) {
   return { done: Promise.all(fx.map(f => f.done)), cancel() { fx.forEach(f => f.cancel()); } };
 }
 
+// Draw every visible text node inside root onto a 2D context, where `origin` is the rect the
+// context's 0,0 stands for and k its scale.
+function paintText(root, paint, origin, k, color) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
+  while (walker.nextNode()) if (walker.currentNode.textContent.trim()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    const s = getComputedStyle(node.parentElement);
+    if (s.visibility === 'hidden' || node.parentElement.closest('.sr-only')) continue;
+    const range = document.createRange(); range.selectNodeContents(node);
+    const b = range.getBoundingClientRect();
+    const wrap = document.createElement('span'); wrap.style.cssText = 'padding:0;margin:0;border:0';
+    node.before(wrap); wrap.append(node);
+    const base = baselineOf(wrap); wrap.replaceWith(node);
+    paint.font = fontOf(s, k); paint.letterSpacing = spacing(s, k); paint.fillStyle = color; paint.textBaseline = 'alphabetic';
+    paint.fillText(cased(node.textContent.trim(), s), (b.left - origin.left) * k, (base - origin.top) * k);
+  }
+}
+
+// Text that glitches into place: the buttons' mosaic, coarse and flickering with a few torn
+// bands while p is low, resolving to crisp type at p = 1. `text` is the element to draw (it
+// stays hidden meanwhile); the canvas goes into `host`, which it covers.
+export function glitchText(host, text, { color = '#fff' } = {}) {
+  const canvas = document.createElement('canvas'), source = document.createElement('canvas'), small = document.createElement('canvas');
+  canvas.className = 'glitch-text'; canvas.setAttribute('aria-hidden', 'true');
+  host.append(canvas);
+  const ctx = canvas.getContext('2d'), sample = small.getContext('2d');
+  let ready = false, last = -1;
+  const K = Math.min(2, window.devicePixelRatio || 1);
+  function prepare() {
+    const r = host.getBoundingClientRect(); if (!r.width) return false;
+    source.width = canvas.width = Math.ceil(r.width * K); source.height = canvas.height = Math.ceil(r.height * K);
+    paintText(text, source.getContext('2d'), r, K, color);
+    return (ready = true);
+  }
+  addEventListener('resize', () => { ready = false; if (last >= 0) set(last); });
+  function set(p) {
+    last = p;
+    if (!ready && !prepare()) return;
+    const W = canvas.width, H = canvas.height, calm = 1 - p;
+    // cells shrink as p grows; now and then they flicker coarser, like a signal dropping
+    let cell = p >= 1 ? 1 : Math.max(2, Math.round((4 + 34 * calm ** 1.4) * K));
+    if (p < 1 && Math.random() < .22 * calm) cell = Math.round(cell * (1.6 + Math.random()));
+    small.width = Math.max(1, Math.ceil(W / cell)); small.height = Math.max(1, Math.ceil(H / cell));
+    sample.imageSmoothingEnabled = true;
+    sample.clearRect(0, 0, small.width, small.height);
+    sample.drawImage(source, 0, 0, small.width, small.height);
+    ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, W, H);
+    ctx.globalAlpha = Math.min(1, .35 + p * .9);
+    ctx.drawImage(small, 0, 0, W, H);
+    // torn bands: a few rows slip sideways, fewer and smaller as the type settles
+    const bands = p >= 1 ? 0 : Math.round(1 + 4 * calm * Math.random());
+    for (let i = 0; i < bands; i++) {
+      const rows = Math.max(1, Math.round(1 + Math.random() * 3)), y = Math.floor(Math.random() * small.height);
+      const dx = (Math.random() - .5) * 2 * (18 + 90 * calm) * K, by = y * cell, bh = rows * cell;
+      ctx.clearRect(0, by, W, bh);
+      ctx.drawImage(small, 0, y, small.width, rows, dx, by, W, bh);
+    }
+    ctx.globalAlpha = 1;
+  }
+  // a last quick pass like the buttons' (coarse, then crisp), then hand over to the real text
+  function finish(duration = 420) {
+    return new Promise(resolve => {
+      if (reducedMotion.matches) { canvas.remove(); resolve(); return; }
+      const t0 = performance.now();
+      const tick = now => {
+        const q = Math.min(1, (now - t0) / duration), cell = Math.max(1, Math.round(Math.sin(q * Math.PI) * 10 * K));
+        if (!ready) prepare();
+        small.width = Math.ceil(canvas.width / cell); small.height = Math.ceil(canvas.height / cell);
+        sample.drawImage(source, 0, 0, small.width, small.height);
+        ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(small, 0, 0, canvas.width, canvas.height);
+        if (q < 1) requestAnimationFrame(tick); else { canvas.remove(); resolve(); }
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+  return { set, finish, canvas };
+}
+
 // Buttons: on hover a mosaic of the button redrawn in yellow resolves over 650ms, then it stays yellow.
 export function setupButtonPixels(root = document) {
   root.querySelectorAll('button:not([data-no-pixels]),a.case-back,a.case-return').forEach(button => {
@@ -235,19 +313,7 @@ export function setupButtonPixels(root = document) {
       const mark = button.classList.contains('mark-button');
       paint.fillStyle = mark ? '#fff' : '#ffff40';
       paint.fillRect(0, 0, source.width, source.height);
-      const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT), nodes = [];
-      while (walker.nextNode()) if (walker.currentNode.textContent.trim()) nodes.push(walker.currentNode);
-      for (const node of nodes) {
-        const s = getComputedStyle(node.parentElement);
-        if (s.visibility === 'hidden' || node.parentElement.closest('.sr-only')) continue;
-        const range = document.createRange(); range.selectNodeContents(node);
-        const b = range.getBoundingClientRect();
-        const wrap = document.createElement('span'); wrap.style.cssText = 'padding:0;margin:0;border:0';
-        node.before(wrap); wrap.append(node);
-        const base = baselineOf(wrap); wrap.replaceWith(node);
-        paint.font = fontOf(s, 2); paint.letterSpacing = spacing(s, 2); paint.fillStyle = '#111'; paint.textBaseline = 'alphabetic';
-        paint.fillText(cased(node.textContent.trim(), s), (b.left - r.left) * 2, (base - r.top) * 2);
-      }
+      paintText(button, paint, r, 2, '#111');
       for (const svg of button.querySelectorAll('svg')) {
         const b = svg.getBoundingClientRect(); if (!b.width) continue;
         const clone = svg.cloneNode(true); clone.setAttribute('width', b.width); clone.setAttribute('height', b.height);

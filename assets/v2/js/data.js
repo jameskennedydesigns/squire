@@ -84,7 +84,17 @@ export const PORTRAITS = [1, 2].map(i => { const src = image(`home.about-single-
 // Opening: notifications arriving over the reel.
 export const MESSAGES = [1, 2, 3, 4].map(i => ({ sender: t(`scenes.opening.n${i}.sender`), text: t(`scenes.opening.n${i}.text`), face: still(image(`scenes.opening.n${i}.face`), 's') || image(`scenes.opening.n${i}.face`), n: i }))
   .filter(m => m.text || m.sender);
-export const OPENING = { time: t('scenes.opening.time'), reel: image('scenes.opening.reel') };
+// The reel behind the notifications: its shots, in order (an emptied or removed slot drops out).
+const SHOT_KEYS = Array.from({ length: 10 }, (_, i) => `scenes.opening.shot${i + 1}`);
+export const OPENING = {
+  time: t('scenes.opening.time'),
+  keys: SHOT_KEYS,
+  shots: SHOT_KEYS.map(key => {
+    const src = image(key); if (!src) return null;
+    const video = isVideo(src);
+    return { key, video, src: video ? src : still(src, 'l') || src, poster: video && /reel-shot\d+\.mp4$/.test(src) ? src.replace(/\.mp4$/, '.webp') : '' };
+  }).filter(Boolean)
+};
 
 // Entry photos: one is shown at random on each visit (the first one in the Site Editor).
 const ENTRY_KEYS = ['scenes.entry.image', 'scenes.entry.image2', 'scenes.entry.image3', 'scenes.entry.image4', 'scenes.entry.image5'];
