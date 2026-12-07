@@ -284,9 +284,11 @@ const DATA = /*__DATA__*/null;
     ['text', 'links', 'images'].forEach(g => { for (const k in (d[g] || {})) { if (d[g][k] === null) delete state[g][k]; else state[g][k] = d[g][k]; } });
     Object.assign(state.site, d.site || {});
   }
-  const keepDraft = () => { try { localStorage.setItem(DRAFT, JSON.stringify({ at: Date.now(), state: current4() })); } catch (e) {} };
+  // a draft holds only the CHANGES since the loaded content, so restoring it can never reset other fields
+  const keepDraft = () => { if (!booted || !saved) return; try { localStorage.setItem(DRAFT, JSON.stringify({ at: Date.now(), base: lastSeen, diff: changes() })); } catch (e) {} };
   const clearDraft = () => { try { localStorage.removeItem(DRAFT); } catch (e) {} };
   function scheduleSave() {
+    if (!booted) return;   // never save the defaults shown while loading
     pending = true; refreshCounts();
     setStatus('saving', 'Saving');
     if (docRef) keepDraft();
@@ -310,10 +312,15 @@ const DATA = /*__DATA__*/null;
     const sent = current4();
     // only plain JSON goes to the database (no undefined values anywhere)
     const plain = o => JSON.parse(JSON.stringify(o));
+    // a save that resets lots of fields at once is copied to a backup first, so it can be undone
+    const resets = ['text', 'links', 'images'].reduce((n, g) => n + Object.values(diff[g] || {}).filter(v => v === null).length, 0)
+      + Object.keys(diff.site || {}).filter(k => same(diff.site[k], DEF.site[k])).length * 5;
+    const bigReset = saved && resets >= 12;
     // a write that never answers must not block every later save
     const timed = p => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout', message: 'The database did not answer within 20 seconds.' }), 20000))]);
     inFlight = (async () => {
       try {
+        if (bigReset) { await backup('before-reset-' + at, saved); report('big-reset', { resets }); }
         if (saved) {
           try { await timed(docRef.update(plain(diff))); }
           catch (e1) {
@@ -363,7 +370,7 @@ const DATA = /*__DATA__*/null;
     if (!assets || reports >= 6) return;
     reports++;
     try {
-      const note = { event, detail, at: new Date().toISOString(), editor: 'v11', mode, db: !!db, docRef: !!docRef, saved: !!saved, lastSeen, canvas: location.hash === '#canvas', ua: navigator.userAgent };
+      const note = { event, detail, at: new Date().toISOString(), editor: 'v12', mode, db: !!db, docRef: !!docRef, saved: !!saved, lastSeen, canvas: location.hash === '#canvas', ua: navigator.userAgent };
       await assets.upload(new Blob([JSON.stringify(note, null, 1)], { type: 'application/json' }), { type: 'application/json' });
     } catch (e) {}
   }
@@ -386,11 +393,14 @@ const DATA = /*__DATA__*/null;
         clearTimeout(timer);
         if (snap.exists) { const d = snap.data(); load(d); saved = current4(); lastSeen = d.updatedAt || 0; }
         setStatus('saved', snap.exists ? 'Saved' : 'Ready');
-        // edits from a refresh that happened before they finished saving
+        if (snap.exists) dailyBackup();
+        // edits from a refresh that happened before they finished saving: only the changed
+        // fields are re-applied on top of the saved content (old whole-state drafts are dropped)
+        booted = true;
         try {
           const dr = JSON.parse(localStorage.getItem(DRAFT) || 'null');
-          if (dr && dr.state && dr.at > lastSeen) {
-            state = { site: Object.assign(clone(DEF.site), dr.state.site || {}), text: dr.state.text || {}, links: dr.state.links || {}, images: dr.state.images || {} };
+          if (dr && dr.diff && dr.at > lastSeen && saved) {
+            applyChanges(dr.diff);
             if (changes()) { scheduleSave(); setTimeout(() => toast('Restored edits that hadn’t finished saving.'), 400); } else clearDraft();
           } else clearDraft();
         } catch (e) {}
@@ -417,6 +427,19 @@ const DATA = /*__DATA__*/null;
     booted = true;
     render();
   }
+  // backups live next to the content: editor/backup-<day> (first visit each day) and
+  // editor/backup-before-reset-<time>; Claude can restore any of them
+  async function backup(id, content) {
+    if (!db || !content) return;
+    try { await db.doc('editor/backup-' + id).set(JSON.parse(JSON.stringify(Object.assign({}, content, { backedUpAt: Date.now(), from: lastSeen })))); }
+    catch (e) { report('backup-failed', errInfo(e)); }
+  }
+  async function dailyBackup() {
+    try {
+      const day = new Date().toISOString().slice(0, 10), ref = db.doc('editor/backup-' + day);
+      if (!(await ref.get()).exists) await backup(day, saved);
+    } catch (e) { report('backup-failed', errInfo(e)); }
+  }
   function localMode() {
     try { const s = localStorage.getItem('site-editor-content'); if (s) load(JSON.parse(s)); } catch (e) {}
     mode = 'local';
@@ -439,6 +462,9 @@ const DATA = /*__DATA__*/null;
     if (location.hash === '#canvas') { refreshCounts(); return renderCanvas(); }
     if (canvasMounted) { canvasMounted = false; document.body.classList.remove('canvas-on'); }
     refreshCounts();
+    // nothing is editable until the saved content has loaded: an edit made on the
+    // defaults shown meanwhile would be saved over everything (this wiped content once)
+    if (!booted) { main.innerHTML = '<p class="hint" style="padding:40px 0">Loading your content…</p>'; return; }
     const q = document.getElementById('search').value.trim();
     if (q) return renderSearch(q);
     const p = current();
