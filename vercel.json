@@ -1,12 +1,5 @@
 {
   "rewrites": [
-    { "source": "/projects", "destination": "/index.html" },
-    { "source": "/projects/:slug*", "destination": "/index.html" },
-    { "source": "/approach", "destination": "/index.html" },
-    { "source": "/approach/", "destination": "/index.html" },
-    { "source": "/studio", "destination": "/index.html" },
-    { "source": "/studio/", "destination": "/index.html" },
-    { "source": "/contact", "destination": "/index.html" },
-    { "source": "/contact/", "destination": "/index.html" }
+    { "source": "/(projects|approach|studio|contact)(/.*)?", "destination": "/index.html" }
   ]
 }
