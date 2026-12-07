@@ -10,7 +10,10 @@ export function createMoment(scene) {
   const reduced = () => reducedMotion.matches;
 
   headline.setAttribute('aria-label', `${MOMENT.top} ${MOMENT.insert} ${MOMENT.bottom}`);
-  headline.innerHTML = `<span class="moment-words" aria-hidden="true"><span>${MOMENT.top}</span><span class="moment-line"><em>${MOMENT.insert}</em><span>${MOMENT.bottom}</span></span></span><canvas class="headline-pixels" aria-hidden="true"></canvas>`;
+  headline.dataset.cv = 'scenes.moment.top,scenes.moment.insert,scenes.moment.bottom';
+  const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const hint = scene.querySelector('.tornado-hint'); hint.textContent = MOMENT.hint; hint.dataset.cv = 'scenes.moment.hint';
+  headline.innerHTML = `<span class="moment-words" aria-hidden="true"><span>${esc(MOMENT.top)}</span><span class="moment-line"><em>${esc(MOMENT.insert)}</em><span>${esc(MOMENT.bottom)}</span></span></span><canvas class="headline-pixels" aria-hidden="true"></canvas>`;
   const pixels = headline.querySelector('.headline-pixels');
   const insert = headline.querySelector('em');
 

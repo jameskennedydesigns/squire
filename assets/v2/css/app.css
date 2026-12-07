@@ -208,7 +208,8 @@ a{color:inherit}
 .testimonial-copy h3{max-width:254px;margin:0;font:500 16px/1 var(--sans);letter-spacing:-.04em;text-transform:uppercase}
 .testimonial-copy blockquote{position:absolute;top:137px;left:0;width:228px;max-width:100%;margin:0;color:var(--soft);font:500 12px/1.1 var(--sans);letter-spacing:-.04em}
 .person{position:absolute;left:10px;bottom:10px;display:flex;align-items:center;gap:8px;max-width:185px;background:#000;border-radius:6px;padding:2px 14px 2px 2px;text-align:left;color:#fff;text-decoration:none}
-.person>img{width:45px;height:45px;object-fit:cover;border-radius:6px;flex:none}
+.person>img,.person-face img{width:45px;height:45px;object-fit:cover;border-radius:6px;flex:none;display:block}
+.person-face{flex:none;min-width:45px;min-height:45px;border-radius:6px}
 .person p{margin:0;font:500 9px/1.2 var(--sans)}
 .person p span{display:block;color:#8d8d8d}
 .testimonial-tags{position:absolute;right:10px;bottom:10px;max-width:115px;margin:0;font:8px/1.15 var(--mono);text-transform:uppercase;text-align:right;color:var(--soft)}

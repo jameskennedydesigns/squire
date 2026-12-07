@@ -1,15 +1,17 @@
 // Search (mark button / ctrl-K) and contact dialogs.
-import { PROJECTS, EMAIL, SOCIALS, t } from './data.js';
+import { PROJECTS, EMAIL, SOCIALS, MENU, CONTACT } from './data.js';
+
+const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const PAGES = [
-  { label: 'Intro', href: '/#/opening', kind: 'page' },
-  { label: 'Moments', href: '/#/moment', kind: 'page' },
-  { label: 'Work', href: '/projects/', kind: 'page' },
-  { label: 'Approach', href: '/approach/', kind: 'page' },
-  { label: 'Client stories', href: '/#/testimonials', kind: 'page' },
-  { label: 'The studio', href: '/studio/', kind: 'page' },
-  { label: 'Let’s talk', href: '#contact', kind: 'window' }
-];
+  { label: MENU.intro, key: 'intro', href: '/#/opening', kind: 'page' },
+  { label: MENU.moments, key: 'moments', href: '/#/moment', kind: 'page' },
+  { label: MENU.work, key: 'work', href: '/projects/', kind: 'page' },
+  { label: MENU.approach, key: 'approach', href: '/approach/', kind: 'page' },
+  { label: MENU.stories, key: 'stories', href: '/#/testimonials', kind: 'page' },
+  { label: MENU.studio, key: 'studio', href: '/studio/', kind: 'page' },
+  { label: MENU.talk, key: 'talk', href: '#contact', kind: 'window' }
+].filter(p => p.label);
 
 export function setupMenu({ navigate, onToggle = () => {} }) {
   const search = document.querySelector('.search-sheet'), contact = document.querySelector('.contact-sheet');
@@ -21,7 +23,7 @@ export function setupMenu({ navigate, onToggle = () => {} }) {
     const q = input.value.trim().toLowerCase();
     shown = items.filter(i => (tab === 'all' || (tab === 'page' ? i.kind !== 'work' : i.kind === 'work')) && (!q || `${i.label} ${i.note || ''}`.toLowerCase().includes(q)));
     index = Math.min(index, Math.max(0, shown.length - 1));
-    list.innerHTML = shown.length ? shown.map((i, n) => `<li role="option" aria-selected="${n === index}"><a href="${i.href}" class="${n === index ? 'active' : ''}" data-n="${n}">${i.label}<small>${i.kind === 'work' ? 'Project' : i.kind}</small></a></li>`).join('') : '<li class="search-empty">Nothing matches that yet.</li>';
+    list.innerHTML = shown.length ? shown.map((i, n) => `<li role="option" aria-selected="${n === index}"><a href="${i.href}" class="${n === index ? 'active' : ''}" data-n="${n}"><span ${i.key ? `data-cv="scenes.menu.${i.key}"` : ''}>${esc(i.label)}</span><small>${i.kind === 'work' ? 'Project' : i.kind}</small></a></li>`).join('') : `<li class="search-empty" data-cv="scenes.menu.empty">${esc(MENU.empty)}</li>`;
   }
   function go(item) {
     if (!item) return;
@@ -44,7 +46,13 @@ export function setupMenu({ navigate, onToggle = () => {} }) {
 
   // contact: a short form that opens the visitor's email with everything filled in
   const form = contact.querySelector('form'), send = form.querySelector('.send');
-  contact.querySelector('[data-slot="contact-copy"]').innerHTML = `${t('home.let-s-talk.1', 'Tell me what you’re building and why it matters.')}<b>${t('studio.intro.1', 'Ambitious work starts with a conversation worth having.')}</b>`;
+  const heading = contact.querySelector('[data-slot="contact-copy"]');
+  heading.innerHTML = `${esc(CONTACT.lead)}<b>${esc(CONTACT.strong)}</b>`; heading.dataset.cv = 'scenes.contact.lead,scenes.contact.strong';
+  input.placeholder = MENU.search; input.dataset.cv = 'scenes.menu.search';
+  const label = contact.querySelector('.contact-label');
+  label.innerHTML = `<span data-cv="scenes.contact.details">${esc(CONTACT.details)}</span><span data-cv="scenes.contact.required">${esc(CONTACT.required)}</span>`;
+  [['name', 'name'], ['email', 'email'], ['message', 'message']].forEach(([field, k]) => { const el = contact.querySelector(`[name="${field}"]`); el.placeholder = CONTACT[k]; el.dataset.cv = 'scenes.contact.' + k; });
+  send.textContent = CONTACT.send; send.dataset.cv = 'scenes.contact.send,scenes.contact.subject';
   const linkedin = SOCIALS.find(s => /linkedin/i.test(s.label || s.href));
   const li = form.querySelector('.linkedin');
   if (linkedin) li.href = linkedin.href; else li.remove();
@@ -54,7 +62,7 @@ export function setupMenu({ navigate, onToggle = () => {} }) {
     if (!form.checkValidity()) return;
     const d = new FormData(form);
     const body = `${d.get('message') || ''}\n\n— ${d.get('name')} (${d.get('email')})`;
-    location.href = `mailto:${EMAIL}?subject=${encodeURIComponent(`Project enquiry from ${d.get('name')}`)}&body=${encodeURIComponent(body)}`;
+    location.href = `mailto:${EMAIL}?subject=${encodeURIComponent(`${CONTACT.subject} ${d.get('name')}`.trim())}&body=${encodeURIComponent(body)}`;
     contact.close();
   });
   function openContact() { contact.showModal(); form.querySelector('input').focus(); onToggle(true); }

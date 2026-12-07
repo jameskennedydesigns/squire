@@ -1,13 +1,14 @@
 // Content for the scenes, read from the same sources the Site Editor writes:
 // config.js (window.SITE) + content.js (window.CONTENT), merged by content-runtime.js.
+// Every piece of copy and imagery is a field in fields.js, edited in the Site Editor.
 import { MEDIA } from './media.js';
+import { FIELDS } from './fields.js';
 
 const S = window.SITE || {};
-const T = window.T || ((key, fallback) => fallback);
-export const t = (key, fallback) => {
-  const value = T(key, fallback);
-  return value == null || value === '' ? fallback : value;
-};
+const C = window.CONTENT || {};
+const TEXT = C.text || {}, IMAGES = C.images || {};
+const FIELD = Object.fromEntries(FIELDS.map(f => [f.key, f]));
+const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 const baseOf = src => (String(src || '').match(/assets\/img\/([^/?#]+)\.[a-z0-9]+$/i) || [])[1];
 const isVideo = src => /\.(mp4|webm|mov)(\?|#|$)/i.test(src || '');
@@ -31,15 +32,37 @@ export const EMAIL = S.email || '';
 export const LOCATION = S.location || '';
 export const SINCE = S.since || '2016';
 export const SOCIALS = S.socials || [];
+const CITY = S.city || S.location || '';
+const tokens = v => String(v ?? '').replace(/\{name\}/g, NAME).replace(/\{brand\}/g, BRAND).replace(/\{role\}/g, ROLE)
+  .replace(/\{city\}/g, CITY).replace(/\{email\}/g, EMAIL).replace(/\{since\}/g, SINCE);
+
+// A scene field: its own edit, else the copy it was first taken from, else its default. "" hides it.
+export function t(key) {
+  const f = FIELD[key] || {};
+  if (has(TEXT, key)) return tokens(TEXT[key]);
+  if (f.from && has(TEXT, f.from) && TEXT[f.from] !== '') return tokens(TEXT[f.from]);
+  return tokens(f.default);
+}
+export const lines = key => t(key).split('\n').map(s => s.trim()).filter(Boolean);
+// An image field: an uploaded or chosen image, else the default ("" hides it).
+export function image(key) {
+  const f = FIELD[key] || {};
+  if (has(IMAGES, key)) {
+    const v = IMAGES[key];
+    if (v === '' || v === 'none') return '';
+    if (v && !/^asset:/.test(v)) return v;
+  }
+  return f.default || '';
+}
 
 const split = value => String(value || '').split(',').map(s => s.trim()).filter(Boolean);
 
 export const PROJECTS = (S.projects || []).slice(0, 6).map((p, index) => {
   const c = p.case || {};
-  const gallery = [];
+  const media = [], mediaKeys = [];
   const count = Math.max(8, +c.galleryCount || 0);
-  for (let i = 1; i <= count; i++) if (c['gallery' + i]) gallery.push(c['gallery' + i]);
-  const extra = ['image3', 'image4', 'image5'].map(k => c[k]).filter(Boolean);
+  for (let i = 1; i <= count; i++) if (c['gallery' + i]) { media.push(c['gallery' + i]); mediaKeys.push('gallery' + i); }
+  ['image3', 'image4', 'image5'].forEach(k => { if (c[k]) { media.push(c[k]); mediaKeys.push(k); } });
   return {
     index, slug: p.slug, title: p.title || 'Project', year: p.year || '',
     services: split(p.services), summary: p.summary || '',
@@ -48,8 +71,8 @@ export const PROJECTS = (S.projects || []).slice(0, 6).map((p, index) => {
     approach2: c.approach2 || '', outcome: c.outcome || '', outcome2: c.outcome2 || '',
     resultsIntro: c.resultsIntro || '', credits: c.credits || '', more: c.more || '', refs: c.refs || '',
     liveUrl: c.liveUrl || '', sourceUrl: c.sourceUrl || '',
-    stats: [1, 2, 3, 4].map(i => ({ value: c[`stat${i}Value`], label: c[`stat${i}Label`] })).filter(s => s.value),
-    media: [...gallery, ...extra]
+    stats: [1, 2, 3, 4].map(i => ({ n: i, value: c[`stat${i}Value`], label: c[`stat${i}Label`] })).filter(s => s.value),
+    media, mediaKeys
   };
 });
 
@@ -63,76 +86,66 @@ export const GALLERY = (() => {
   return out;
 })();
 
-// The two portraits from the home page's About section (editable there).
-export const PORTRAITS = [1, 2].map(i => {
-  const images = (window.CONTENT && window.CONTENT.images) || {};
-  const chosen = images[`home.about-single-person.img${i}`] || `assets/img/home-about-single-person-img${i}.jpg`;
-  return still(chosen, 'l') || chosen;
-});
+// The two portraits (Studio team strip).
+export const PORTRAITS = [1, 2].map(i => { const src = image(`home.about-single-person.img${i}`); return still(src, 'l') || src; });
 
-// Opening: notifications arriving over the reel. Fictional voices, like a group chat about the work.
-export const MESSAGES = [
-  { sender: 'A founder you met once', text: 'Wait, who made your brand?' },
-  { sender: 'Your first investor', text: 'The deck finally looks like the product.' },
-  { sender: 'The team at standup', text: 'One person designed and shipped all of this?' },
-  { sender: 'Someone from the waitlist', text: 'I signed up because of the website.' }
-];
-export const MESSAGE_FACES = ['project-pedul-gallery3', 'project-flx-sports-disc', 'project-caravan-disc', 'project-partanna-image5']
-  .map(b => MEDIA[b] ? `assets/v2/media/${b}-s.webp` : '');
+// Opening: notifications arriving over the reel.
+export const MESSAGES = [1, 2, 3, 4].map(i => ({ sender: t(`scenes.opening.n${i}.sender`), text: t(`scenes.opening.n${i}.text`), face: still(image(`scenes.opening.n${i}.face`), 's') || image(`scenes.opening.n${i}.face`), n: i }))
+  .filter(m => m.text || m.sender);
+export const OPENING = { time: t('scenes.opening.time'), reel: image('scenes.opening.reel') };
 
 export const ENTRY = {
-  image: 'assets/v2/media/project-pedul-gallery5-l.webp',
-  intro: t('home.scramble.sentence', 'A design squire bringing design and engineering together so small teams can build with greater ambition.'),
-  since: `Design engineering since ${SINCE}`
+  image: still(image('scenes.entry.image'), 'l') || image('scenes.entry.image'),
+  intro: t('scenes.entry.intro'),
+  since: t('scenes.entry.since'),
+  status: t('scenes.entry.status'),
+  button: t('scenes.entry.button')
 };
 
-export const MOMENT = (() => {
-  const words = t('home.reel.ticker', 'Ideas Made Real.').trim().split(/\s+/);
-  // first word on top, the rest below; the middle word slides in last
-  if (words.length >= 3) return { top: words[0], insert: words[1], bottom: words.slice(2).join(' ') };
-  return { top: words[0] || 'Ideas', insert: 'made', bottom: words.slice(1).join(' ') || 'real.' };
-})();
+export const MOMENT = { top: t('scenes.moment.top'), insert: t('scenes.moment.insert'), bottom: t('scenes.moment.bottom'), hint: t('scenes.moment.hint') };
+export const WORK = { back: t('scenes.work.back'), next: t('scenes.work.continue') };
 
 export const STORY = {
-  paragraphs: [
-    { lead: t('home.scramble.sentence', ''), em: 'ambition' },
-    { text: t('home.services.2', '') },
-    { text: t('home.scramble.1', '') },
-    { text: t('home.scramble.2', '') },
-    { text: t('home.process.2', '') }
-  ].filter(p => p.text || p.lead),
-  title: { top: 'For teams', insert: 'won’t', middle: 'who', after: 'settle', bottom: 'for small.' },
+  paragraphs: [1, 2, 3, 4, 5].map(i => ({ key: `scenes.approach.p${i}`, text: t(`scenes.approach.p${i}`), em: i === 1 ? t('scenes.approach.em') : '' })).filter(p => p.text),
+  title: { top: t('scenes.approach.title1'), middle: t('scenes.approach.title2'), insert: t('scenes.approach.insert'), after: t('scenes.approach.title2b'), bottom: t('scenes.approach.title3') },
   clients: (() => {
     const names = PROJECTS.map(p => p.title);
-    ['OG1', 'Uncharted', 'Purdue'].forEach(n => { if (!names.includes(n)) names.push(n); });
+    lines('scenes.approach.clients').forEach(n => { if (!names.includes(n)) names.push(n); });
     return names;
   })()
 };
 
-const quote = s => String(s || '').replace(/^[“"]|[”"]$/g, '');
-const firstSentence = s => { const m = quote(s).match(/^(.{20,140}?[.!?])\s/); return m ? m[1] : quote(s).slice(0, 120); };
 export const TESTIMONIALS = (() => {
-  const out = [];
-  const a = t('home.testimonials.3', ''), b = t('home.testimonials.6', '');
-  if (a) out.push({ kind: 'quote', head: 'OG1 is the platform I pictured from the start.', body: firstSentence(a), name: t('home.testimonials.4', 'Bruce Tollner'), role: t('home.testimonials.5', 'CEO, OG1'), face: still(PROJECTS.find(p => p.slug === 'flx-sports')?.disc, 's'), tags: ['Product', 'Brand', 'Website'] });
-  if (b) out.push({ kind: 'quote', head: 'You turned what I imagined into something far better.', body: quote(b), name: t('home.testimonials.7', 'Head of Product'), role: t('home.testimonials.8', 'FLX Sports'), face: still(PROJECTS.find(p => p.slug === 'flx-sports')?.cover, 's'), tags: ['Naming', 'Brand Identity'] });
+  const quotes = [1, 2].map(i => {
+    const body = t(`scenes.stories.q${i}.body`);
+    if (!body) return null;
+    const face = image(`scenes.stories.q${i}.face`);
+    return { kind: 'quote', n: i, head: t(`scenes.stories.q${i}.head`), body, name: t(`home.testimonials.${i === 1 ? 4 : 7}`), role: t(`home.testimonials.${i === 1 ? 5 : 8}`),
+      nameKey: `home.testimonials.${i === 1 ? 4 : 7}`, roleKey: `home.testimonials.${i === 1 ? 5 : 8}`, face: still(face, 's') || face, tags: lines(`scenes.stories.q${i}.tags`) };
+  }).filter(Boolean);
   // project results, from the case studies
+  const media = [];
   PROJECTS.forEach(p => {
     const s = p.stats.find(x => /[0-9]/.test(x.value) && !/^\d{4}/.test(x.value));
-    if (s) out.push({ kind: 'media', project: p, stat: s });
+    if (s) media.push({ kind: 'media', project: p, stat: s, cta: t('scenes.stories.cta') });
   });
   // interleave: quote, media, quote, media…
-  const quotes = out.filter(x => x.kind === 'quote'), media = out.filter(x => x.kind === 'media'), mixed = [];
+  const mixed = [];
   while (quotes.length || media.length) { if (quotes.length) mixed.push(quotes.shift()); if (media.length) mixed.push(media.shift()); }
   return mixed;
 })();
 
 export const FINAL = {
-  copy: [t('studio.intro.5', ''), t('studio.experience.27', 'Let’s build something your team believes in—and can carry forward.')].filter(Boolean),
-  title: { lines: ['Ambitious work', 'starts with a', 'conversation'], accent: 'worth having.' },
+  copy: ['scenes.studio.copy1', 'scenes.studio.copy2'].map(key => ({ key, text: t(key) })).filter(p => p.text),
+  title: { lines: ['scenes.studio.title1', 'scenes.studio.title2', 'scenes.studio.title3'].map(key => ({ key, text: t(key) })).filter(l => l.text), accent: t('scenes.studio.accent') },
+  badge: t('scenes.studio.badge'), mark: t('scenes.studio.mark'),
   team: [
-    { src: PORTRAITS[0], name: NAME, role: ROLE, email: EMAIL },
-    { src: PORTRAITS[1], name: BRAND, role: LOCATION },
+    { src: PORTRAITS[0], name: NAME, role: ROLE, email: EMAIL, img: 'home.about-single-person.img1' },
+    { src: PORTRAITS[1], label: lines('scenes.studio.card2'), img: 'home.about-single-person.img2' },
     ...PROJECTS.filter(p => still(p.cover, 'l')).map(p => ({ src: still(p.cover, 'l'), project: p }))
   ]
 };
+
+export const CONTACT = Object.fromEntries(['lead', 'strong', 'details', 'required', 'name', 'email', 'message', 'send', 'subject'].map(k => [k, t('scenes.contact.' + k)]));
+export const MENU = Object.fromEntries(['search', 'intro', 'moments', 'work', 'approach', 'stories', 'studio', 'talk', 'empty'].map(k => [k, t('scenes.menu.' + k)]));
+export const CASE = Object.fromEntries(['back', 'challenge', 'system', 'approach', 'outcome', 'year', 'services', 'studio', 'project', 'next', 'return', 'live', 'source', 'credits'].map(k => [k, t('scenes.case.' + k)]));

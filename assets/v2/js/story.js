@@ -68,19 +68,22 @@ export function createStory(onSection = () => {}) {
 
   // ---- markup from content
   copy.innerHTML = STORY.paragraphs.map(p => {
-    if (p.lead) {
-      const text = esc(p.lead), em = p.em && text.includes(p.em) ? text.replace(p.em, `<em>${p.em}</em>`) : text;
-      return `<p>${em}</p>`;
-    }
-    return `<p>${esc(p.text)}</p>`;
+    let text = esc(p.text);
+    if (p.em) { const em = esc(p.em), at = text.indexOf(em); if (at >= 0) text = `${text.slice(0, at)}<em>${em}</em>${text.slice(at + em.length)}`; }
+    return `<p data-cv="${p.key}${p.em ? ',scenes.approach.em' : ''}">${text}</p>`;
   }).join('');
   const tt = STORY.title;
   title.setAttribute('aria-label', `${tt.top} ${tt.middle} ${tt.insert} ${tt.after} ${tt.bottom}`);
-  title.innerHTML = `<span aria-hidden="true">${tt.top}</span><span class="story-middle" aria-hidden="true"><span>${tt.middle}</span><em class="story-insert">${tt.insert}</em><span class="story-after">${tt.after}</span></span><span aria-hidden="true">${tt.bottom}</span>`;
+  title.dataset.cv = 'scenes.approach.title1,scenes.approach.title2,scenes.approach.insert,scenes.approach.title2b,scenes.approach.title3';
+  title.innerHTML = `<span aria-hidden="true">${esc(tt.top)}</span><span class="story-middle" aria-hidden="true"><span>${esc(tt.middle)}</span><em class="story-insert">${esc(tt.insert)}</em><span class="story-after">${esc(tt.after)}</span></span><span aria-hidden="true">${esc(tt.bottom)}</span>`;
+  wall.dataset.cv = 'scenes.approach.clients';
   track.innerHTML = TESTIMONIALS.map(t => {
-    if (t.kind === 'quote') return `<article class="testimonial text-testimonial"><div class="testimonial-copy"><h3>${esc(t.head)}</h3><blockquote>${esc(t.body)}</blockquote></div><div class="person">${t.face ? `<img src="${t.face}" alt="" width="45" height="45">` : ''}<p>${esc(t.name)}<span>${esc(t.role)}</span></p></div><p class="testimonial-tags">${t.tags.map(esc).join('<br>')}</p></article>`;
+    if (t.kind === 'quote') {
+      const q = `scenes.stories.q${t.n}`;
+      return `<article class="testimonial text-testimonial"><div class="testimonial-copy"><h3 data-cv="${q}.head">${esc(t.head)}</h3><blockquote data-cv="${q}.body">${esc(t.body)}</blockquote></div><div class="person"><span class="person-face" data-cv-img="${q}.face">${t.face ? `<img src="${esc(t.face)}" alt="" width="45" height="45">` : ''}</span><p data-cv="${t.nameKey},${t.roleKey}">${esc(t.name)}<span>${esc(t.role)}</span></p></div><p class="testimonial-tags" data-cv="${q}.tags">${t.tags.map(esc).join('<br>')}</p></article>`;
+    }
     const p = t.project;
-    return `<article class="testimonial media-testimonial"><img src="${still(p.cover, 'l')}" alt=""><p class="media-stat"><strong>${esc(t.stat.value)}</strong><span>${esc(t.stat.label)}</span></p><a class="person" href="/projects/${p.slug}/" data-project-link="${p.slug}">${still(p.disc, 's') ? `<img src="${still(p.disc, 's')}" alt="" width="45" height="45">` : ''}<p>${esc(p.title)}<span>View case study</span></p></a></article>`;
+    return `<article class="testimonial media-testimonial" data-cv-p="${p.slug}"><img src="${still(p.cover, 'l')}" alt="" data-cv-img="@pimg:cover"><p class="media-stat" data-cv="@case:stat${t.stat.n}Value,@case:stat${t.stat.n}Label"><strong>${esc(t.stat.value)}</strong><span>${esc(t.stat.label)}</span></p><a class="person" href="/projects/${p.slug}/" data-project-link="${p.slug}">${still(p.disc, 's') ? `<img src="${still(p.disc, 's')}" alt="" width="45" height="45">` : ''}<p>${esc(p.title)}<span data-cv="scenes.stories.cta">${esc(t.cta)}</span></p></a></article>`;
   }).join('');
   const cards = [...track.children], cardPixels = cards.slice(0, 4).map(pixelCard);
   const media = [...track.querySelectorAll('.media-testimonial>img')];

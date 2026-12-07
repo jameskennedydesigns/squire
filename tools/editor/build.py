@@ -116,6 +116,23 @@ for e in extra:
     if idx is None: fields.append(e)
     else: fields.insert(idx + 1, e)
 
+# ---- the new site's scenes: assets/v2/js/fields.js is the one list of every
+# editable piece. Scene fields go first; copy the scenes share with the classic
+# pages (testimonial names, portraits) moves to its scene.
+fjs = rd('assets/v2/js/fields.js')
+scene_fields = json.loads(fjs[fjs.index('/*FIELDS*/') + len('/*FIELDS*/'):fjs.index('/*END*/')])
+by_key = {f['key']: f for f in fields}
+front = []
+for e in scene_fields:
+    f = by_key.get(e['key'])
+    if f: fields.remove(f)
+    else: f = {'key': e['key']}
+    f.update(page='Scene: ' + e['scene'], section=e['section'], label=e['label'], default=e['default'], type=e['type'])
+    if e.get('hint'): f['hint'] = e['hint']
+    if e.get('from'): f['from'] = e['from']
+    front.append(f)
+fields = front + fields
+
 data = {'site': site, 'fields': fields, 'caseDefaults': case_defaults, 'articleBody': article_body}
 tpl = open(os.path.join(HERE, 'template.html'), encoding='utf-8').read()
 out = tpl.replace('/*__DATA__*/null', json.dumps(data, ensure_ascii=False).replace('</', '<\\/'))

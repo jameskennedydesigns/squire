@@ -31,7 +31,8 @@ function ambient(image, canvas, stage) {
         canvas.height = Math.ceil(canvas.width * stage.clientHeight / stage.clientWidth);
         const k = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
         g.drawImage(image, (canvas.width - image.naturalWidth * k) / 2, (canvas.height - image.naturalHeight * k) / 2, image.naturalWidth * k, image.naturalHeight * k);
-        const px = g.getImageData(0, 0, canvas.width, canvas.height), d = px.data;
+        let px; try { px = g.getImageData(0, 0, canvas.width, canvas.height); } catch (e) { stopped = true; canvas.style.opacity = '0'; return; }
+        const d = px.data;
         const levels = Math.max(1, Math.round(18 * (1 - amount) ** 2)), mono = levels <= 2 ? 1 : Math.max(0, (amount - .65) / .35);
         for (let y = 0; y < canvas.height; y++) for (let x = 0; x < canvas.width; x++) {
           const i = (y * canvas.width + x) * 4, th = (BAYER[(y % 4) * 4 + x % 4] + .5) / 16 - .5;
@@ -53,8 +54,13 @@ export async function runEntry({ stage, onEnter }) {
   const entry = stage.querySelector('.entry');
   const image = entry.querySelector('.entry-image'), canvas = entry.querySelector('.entry-dither'), spot = entry.querySelector('.entry-spotlight');
   const mark = entry.querySelector('.entry-wordmark');
-  entry.querySelector('[data-slot="entry-intro"]').textContent = ENTRY.intro;
-  entry.querySelector('[data-slot="entry-since"]').innerHTML = `${asterisk}<span>${ENTRY.since}</span>`;
+  const intro = entry.querySelector('[data-slot="entry-intro"]'), since = entry.querySelector('[data-slot="entry-since"]');
+  intro.textContent = ENTRY.intro; intro.dataset.cv = 'scenes.entry.intro';
+  since.innerHTML = `${asterisk}<span data-cv="scenes.entry.since"></span>`; since.lastElementChild.textContent = ENTRY.since;
+  const status = entry.querySelector('.entry-status'); status.textContent = ENTRY.status; status.dataset.cv = 'scenes.entry.status';
+  const label = entry.querySelector('.enter-label'); label.textContent = ENTRY.button; label.dataset.cv = 'scenes.entry.button';
+  if (image.getAttribute('src') !== ENTRY.image) image.src = ENTRY.image;
+  entry.dataset.cvImg = 'scenes.entry.image';
   mark.innerHTML = `<span class="ghost">${BRAND}<sup>®</sup></span><span class="fill" aria-hidden="true">${BRAND}<sup>®</sup></span>`;
   const reduced = reducedMotion.matches;
   await document.fonts.load('500 100px "Inter Display"').catch(() => {});

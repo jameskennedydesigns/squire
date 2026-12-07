@@ -1,6 +1,6 @@
 // Case studies: a three-panel first screen, then edge-to-edge rows. Every
 // block rises 100px and resolves from a pixel mosaic as it scrolls into view.
-import { PROJECTS, still, isVideo, BRAND } from './data.js';
+import { PROJECTS, still, isVideo, BRAND, CASE } from './data.js';
 import { pixelCard, reducedMotion } from './effects.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -12,9 +12,9 @@ function mediaTag(src, alt, eager = false) {
   const url = /\.gif(\?|$)/i.test(src) ? src : (still(src, 'l') || src);
   return `<img ${eager ? 'src' : 'data-src'}="${esc(url)}" alt="${esc(alt)}" decoding="async">`;
 }
-const figure = (src, alt, cls = 'case-wide') => src ? `<figure class="case-block ${cls}">${mediaTag(src, alt)}</figure>` : '';
-const panel = (text, heading) => text ? `<div class="case-block case-panel"><p>${esc(text)}</p><h2>${esc(heading)}</h2></div>` : '';
-const paragraph = (text, label = '') => text ? `<section class="case-block case-paragraph">${label ? `<h2>${esc(label)}</h2>` : ''}<p>${esc(text)}</p></section>` : '';
+const figure = (src, alt, key, cls = 'case-wide') => src ? `<figure class="case-block ${cls}" data-cv-img="@pimg:${key}">${mediaTag(src, alt)}</figure>` : '';
+const panel = (text, field, heading, headingKey) => text ? `<div class="case-block case-panel"><p data-cv="@case:${field}">${esc(text)}</p><h2 data-cv="${headingKey}">${esc(heading)}</h2></div>` : '';
+const paragraph = (text, field, label = '', labelKey = '') => text ? `<section class="case-block case-paragraph" ${field ? `data-cv="@case:${field}${labelKey ? ',' + labelKey : ''}"` : ''}>${label ? `<h2>${esc(label)}</h2>` : ''}<p>${esc(text)}</p></section>` : '';
 
 // "## Heading\nBody" sections from the editor's free-form field
 const sections = md => String(md || '').split(/^##\s+/m).map(s => s.trim()).filter(Boolean).map(s => {
@@ -24,48 +24,50 @@ const sections = md => String(md || '').split(/^##\s+/m).map(s => s.trim()).filt
 const linkify = text => esc(text).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
 
 function page(p, i) {
-  const m = p.media.slice(), take = () => m.shift();
+  const m = p.media.map((src, j) => ({ src, key: p.mediaKeys[j] })), take = () => m.shift() || {};
   const alt = n => `${p.title} — ${n}`;
+  const fig = (x, n, cls) => figure(x.src, alt(n), x.key, cls);
   const cover = p.cover;
   const rows = [];
-  rows.push(figure(take(), alt('showcase')));
+  rows.push(fig(take(), 'showcase'));
   const m1 = take();
-  rows.push(m1 && p.challenge ? `<div class="case-row text-left">${panel(p.challenge, 'The challenge')}${figure(m1, alt('detail'))}</div>` : panel(p.challenge, 'The challenge') + figure(m1, alt('detail')));
-  rows.push(figure(take(), alt('showcase')));
-  rows.push(paragraph(p.approach, 'Approach'));
-  rows.push(figure(take(), alt('showcase')));
+  rows.push(m1.src && p.challenge ? `<div class="case-row text-left">${panel(p.challenge, 'challenge', CASE.challenge, 'scenes.case.challenge')}${fig(m1, 'detail')}</div>` : panel(p.challenge, 'challenge', CASE.challenge, 'scenes.case.challenge') + fig(m1, 'detail'));
+  rows.push(fig(take(), 'showcase'));
+  rows.push(paragraph(p.approach, 'approach', CASE.approach, 'scenes.case.approach'));
+  rows.push(fig(take(), 'showcase'));
   const m4 = take();
-  rows.push(m4 && p.approach2 ? `<div class="case-row text-right">${figure(m4, alt('detail'))}${panel(p.approach2, 'One system, every surface')}</div>` : figure(m4, alt('detail')) + panel(p.approach2, 'One system, every surface'));
+  rows.push(m4.src && p.approach2 ? `<div class="case-row text-right">${fig(m4, 'detail')}${panel(p.approach2, 'approach2', CASE.system, 'scenes.case.system')}</div>` : fig(m4, 'detail') + panel(p.approach2, 'approach2', CASE.system, 'scenes.case.system'));
   const a = take(), b = take();
-  rows.push(a && b ? `<div class="case-row portraits">${figure(a, alt('detail'))}${figure(b, alt('detail'))}</div>` : figure(a, alt('showcase')) + figure(b, alt('showcase')));
-  rows.push(paragraph(p.outcome, p.resultsIntro || 'Outcome'));
-  if (p.stats.length) rows.push(`<div class="case-stats">${p.stats.map(s => `<div class="case-block case-stat"><strong>${esc(s.value)}</strong><span>${esc(s.label)}</span></div>`).join('')}</div>`);
-  sections(p.more).forEach(s => { rows.push(paragraph(s.body, s.head)); const x = take(); if (x) rows.push(figure(x, alt('showcase'))); });
-  while (m.length) rows.push(figure(take(), alt('showcase')));
+  rows.push(a.src && b.src ? `<div class="case-row portraits">${fig(a, 'detail')}${fig(b, 'detail')}</div>` : fig(a, 'showcase') + fig(b, 'showcase'));
+  rows.push(paragraph(p.outcome, 'outcome', p.resultsIntro || CASE.outcome, p.resultsIntro ? '@case:resultsIntro' : 'scenes.case.outcome'));
+  if (p.stats.length) rows.push(`<div class="case-stats">${p.stats.map(s => `<div class="case-block case-stat" data-cv="@case:stat${s.n}Value,@case:stat${s.n}Label"><strong>${esc(s.value)}</strong><span>${esc(s.label)}</span></div>`).join('')}</div>`);
+  sections(p.more).forEach(s => { rows.push(paragraph(s.body, 'more', s.head)); const x = take(); if (x.src) rows.push(fig(x, 'showcase')); });
+  while (m.length) rows.push(fig(take(), 'showcase'));
   const refs = sections(p.refs);
-  const links = [p.liveUrl && `<a href="${esc(p.liveUrl)}" target="_blank" rel="noopener">Visit the live site</a>`, p.sourceUrl && `<a href="${esc(p.sourceUrl)}" target="_blank" rel="noopener">Also on Uncharted</a>`].filter(Boolean).join('');
+  const links = [p.liveUrl && `<a href="${esc(p.liveUrl)}" target="_blank" rel="noopener" data-cv="scenes.case.live,@case:liveUrl">${esc(CASE.live)}</a>`, p.sourceUrl && `<a href="${esc(p.sourceUrl)}" target="_blank" rel="noopener" data-cv="scenes.case.source,@case:sourceUrl">${esc(CASE.source)}</a>`].filter(Boolean).join('');
   const next = PROJECTS[(i + 1) % PROJECTS.length];
-  return `<article class="case-page" data-case="${esc(p.slug)}" hidden>
+  const studio = p.resultsIntro && /through/i.test(p.resultsIntro) ? p.resultsIntro.replace(/^Delivered through\s*/i, '') : '';
+  return `<article class="case-page" data-case="${esc(p.slug)}" data-cv-p="${esc(p.slug)}" hidden>
     <div class="case-hero">
-      <figure class="case-cover">${cover ? mediaTag(cover, alt('cover'), !isVideo(cover)) : ''}</figure>
+      <figure class="case-cover" data-cv-img="@pimg:cover">${cover ? mediaTag(cover, alt('cover'), !isVideo(cover)) : ''}</figure>
       <section class="case-description">
-        <p class="case-intro">${esc(p.summary)}</p>
-        <dl class="case-meta">${p.year ? `<dt>Year</dt><dd>${esc(p.year)}</dd>` : ''}${p.services.length ? `<dt>Services</dt><dd>${esc(p.services.join(', '))}</dd>` : ''}${p.resultsIntro && /through/i.test(p.resultsIntro) ? `<dt>Studio</dt><dd>${esc(p.resultsIntro.replace(/^Delivered through\s*/i, ''))}</dd>` : ''}</dl>
-        <h1>${esc(p.title)}<span>${esc(p.statement)}</span></h1>
+        <p class="case-intro" data-cv="@card:summary">${esc(p.summary)}</p>
+        <dl class="case-meta" data-cv="@card:year,@card:services,scenes.case.year,scenes.case.services">${p.year ? `<dt>${esc(CASE.year)}</dt><dd>${esc(p.year)}</dd>` : ''}${p.services.length ? `<dt>${esc(CASE.services)}</dt><dd>${esc(p.services.join(', '))}</dd>` : ''}${studio ? `<dt>${esc(CASE.studio)}</dt><dd>${esc(studio)}</dd>` : ''}</dl>
+        <h1 data-cv="@card:title,@case:statement">${esc(p.title)}<span>${esc(p.statement)}</span></h1>
       </section>
-      <div class="case-logo"><p>${esc(p.title)}</p></div>
+      <div class="case-logo" data-cv="@card:title"><p>${esc(p.title)}</p></div>
     </div>
     ${rows.join('\n')}
     <footer class="case-footer">
       <div class="case-footer-copy">
-        <p>${esc(p.outcome2 || p.statement)}</p>
-        <a class="case-return" href="/projects/">${arrow}<span>Back to all work</span></a>
+        <p data-cv="${p.outcome2 ? '@case:outcome2' : '@case:statement'}">${esc(p.outcome2 || p.statement)}</p>
+        <a class="case-return" href="/projects/">${arrow}<span data-cv="scenes.case.return">${esc(CASE.return)}</span></a>
       </div>
       <div>
-        <dl class="case-meta"><dt>Project</dt><dd>${esc(p.title)}</dd>${p.year ? `<dt>Year</dt><dd>${esc(p.year)}</dd>` : ''}<dt>Next</dt><dd><a href="/projects/${esc(next.slug)}/" data-project-link="${esc(next.slug)}">${esc(next.title)} →</a></dd></dl>
+        <dl class="case-meta" data-cv="scenes.case.project,scenes.case.next"><dt>${esc(CASE.project)}</dt><dd>${esc(p.title)}</dd>${p.year ? `<dt>${esc(CASE.year)}</dt><dd>${esc(p.year)}</dd>` : ''}<dt>${esc(CASE.next)}</dt><dd><a href="/projects/${esc(next.slug)}/" data-project-link="${esc(next.slug)}">${esc(next.title)} →</a></dd></dl>
         ${links ? `<div class="case-links">${links}</div>` : ''}
-        ${p.credits ? `<div class="case-credits"><h2>Credits</h2><p>${esc(p.credits)}</p></div>` : ''}
-        ${refs.map(r => `<div class="case-credits"><h2>${esc(r.head)}</h2><p>${linkify(r.body)}</p></div>`).join('')}
+        ${p.credits ? `<div class="case-credits" data-cv="scenes.case.credits,@case:credits"><h2>${esc(CASE.credits)}</h2><p>${esc(p.credits)}</p></div>` : ''}
+        ${refs.map(r => `<div class="case-credits" data-cv="@case:refs"><h2>${esc(r.head)}</h2><p>${linkify(r.body)}</p></div>`).join('')}
       </div>
     </footer>
   </article>`;

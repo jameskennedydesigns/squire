@@ -3,7 +3,8 @@
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const smooth = v => { v = clamp(v); return v * v * (3 - 2 * v); };
 export const mix = (a, b, k) => a + (b - a) * k;
-export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+// In the Site Editor's canvas (edit mode) every scene holds still at its finished state.
+export const reducedMotion = window.CV && window.CV.still ? { matches: true, addEventListener() {}, removeEventListener() {} } : matchMedia('(prefers-reduced-motion: reduce)');
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 export { BAYER };
 
@@ -362,7 +363,9 @@ export function ditherInto(canvas, image, { width, height, cell = 3, levels = 12
   const k = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
   const w = image.naturalWidth * k, h = image.naturalHeight * k;
   g.drawImage(image, (canvas.width - w) * focal, (canvas.height - h) / 2, w, h);
-  const frame = g.getImageData(0, 0, canvas.width, canvas.height), d = frame.data;
+  let frame;
+  try { frame = g.getImageData(0, 0, canvas.width, canvas.height); } catch (e) { return; }   // an image from another site can't be read
+  const d = frame.data;
   for (let y = 0; y < canvas.height; y++) for (let x = 0; x < canvas.width; x++) {
     const i = (y * canvas.width + x) * 4, th = (BAYER[(y % 4) * 4 + x % 4] + .5) / 16 - .5;
     for (let c = 0; c < 3; c++) d[i + c] = clamp(Math.round(d[i + c] * gain / 255 * levels + th) / levels * 255, 0, 255);

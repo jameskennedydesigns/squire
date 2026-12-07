@@ -20,14 +20,15 @@ function quad([p0, p1, p2, p3], w, h) {
   return `matrix3d(${a / w},${d / w},0,${g / w},${b / h},${e / h},0,${hh / h},0,0,1,0,${p0.x},${p0.y},0,1)`;
 }
 
+const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function tileTemplate(p) {
   const a = document.createElement('a');
   a.className = 'project-card';
   a.href = `/projects/${p.slug}/`;
   a.dataset.project = p.slug;
   const cover = still(p.cover, 'l');
-  a.innerHTML = (cover ? `<img alt="" data-src="${cover}" draggable="false">` : `<span class="tile-type" aria-hidden="true">${p.title}</span>`)
-    + `<div class="project-caption"><h3>${p.title}</h3><p class="project-services">${p.services.slice(0, 3).join('<br>')}</p></div>`;
+  a.innerHTML = (cover ? `<img alt="" data-src="${cover}" draggable="false">` : `<span class="tile-type" aria-hidden="true">${esc(p.title)}</span>`)
+    + `<div class="project-caption"><h3>${esc(p.title)}</h3><p class="project-services">${p.services.slice(0, 3).map(esc).join('<br>')}</p></div>`;
   return a;
 }
 

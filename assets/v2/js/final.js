@@ -6,11 +6,11 @@ import { pixelReveal, wrapWords, pixelCard, reducedMotion } from './effects.js';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function badge(svg) {
-  const ring = `${BRAND} ✳ DESIGN ✳ ENGINEERING ✳ SINCE ${SINCE} ✳ `;
+  const ring = `${FINAL.badge.trim()} `;
   svg.innerHTML = `<defs><path id="joy-ring" d="M200,200 m-158,0 a158,158 0 1,1 316,0 a158,158 0 1,1 -316,0"/></defs>
     <text fill="#fff" font-family="Inter Display, Arial, sans-serif" font-weight="500" font-size="44" letter-spacing="1.5"><textPath href="#joy-ring" textLength="985" lengthAdjust="spacingAndGlyphs">${esc(ring)}</textPath></text>
     <circle cx="200" cy="200" r="104" fill="#f3ff47"/>
-    <text x="200" y="236" text-anchor="middle" fill="#111" font-family="Inter Display, Arial, sans-serif" font-weight="500" font-size="112" letter-spacing="-7">S</text>
+    <text x="200" y="236" text-anchor="middle" fill="#111" font-family="Inter Display, Arial, sans-serif" font-weight="500" font-size="112" letter-spacing="-7">${esc(FINAL.mark)}</text>
     <text x="246" y="166" text-anchor="middle" fill="#111" font-family="Inter Display, Arial, sans-serif" font-weight="500" font-size="22">®</text>`;
 }
 
@@ -19,16 +19,22 @@ export function createFinal() {
   const copy = root.querySelector('.final-copy'), title = root.querySelector('.final-title');
   const track = root.querySelector('.team-track'), strip = root.querySelector('.team-strip');
 
-  copy.innerHTML = FINAL.copy.map(p => `<p>${esc(p)}</p>`).join('');
-  title.setAttribute('aria-label', `${FINAL.title.lines.join(' ')} ${FINAL.title.accent}`);
-  title.innerHTML = FINAL.title.lines.map(l => `<span>${esc(l)}</span><br>`).join('') + `<span class="accent">${esc(FINAL.title.accent)}</span>`;
-  badge(root.querySelector('.final-joy'));
+  copy.innerHTML = FINAL.copy.map(p => `<p data-cv="${p.key}">${esc(p.text)}</p>`).join('');
+  title.setAttribute('aria-label', `${FINAL.title.lines.map(l => l.text).join(' ')} ${FINAL.title.accent}`);
+  title.dataset.cv = 'scenes.studio.title1,scenes.studio.title2,scenes.studio.title3,scenes.studio.accent';
+  title.innerHTML = FINAL.title.lines.map(l => `<span>${esc(l.text)}</span><br>`).join('') + `<span class="accent">${esc(FINAL.title.accent)}</span>`;
+  const joy = root.querySelector('.final-joy');
+  badge(joy); joy.dataset.cv = 'scenes.studio.badge,scenes.studio.mark';
   const linkedin = SOCIALS.find(s => /linkedin/i.test(s.label || s.href));
-  root.querySelector('.final-address').innerHTML = `<strong>${esc(BRAND)}</strong><br>${esc(NAME)}<br>${esc(LOCATION)}<br>${EMAIL ? `<a href="mailto:${esc(EMAIL)}">${esc(EMAIL)}</a>` : ''}${linkedin ? `<br><a href="${esc(linkedin.href)}" target="_blank" rel="noopener">${esc(linkedin.label)}</a>` : ''}`;
-  root.querySelector('.final-copyright').textContent = `© ${SINCE}–${new Date().getFullYear()} ${BRAND}`;
+  const address = root.querySelector('.final-address');
+  address.dataset.cv = '@site:brand,@site:name,@site:location,@site:email';
+  address.innerHTML = `<strong>${esc(BRAND)}</strong><br>${esc(NAME)}<br>${esc(LOCATION)}<br>${EMAIL ? `<a href="mailto:${esc(EMAIL)}">${esc(EMAIL)}</a>` : ''}${linkedin ? `<br><a href="${esc(linkedin.href)}" target="_blank" rel="noopener">${esc(linkedin.label)}</a>` : ''}`;
+  const copyright = root.querySelector('.final-copyright'); copyright.dataset.cv = '@site:since'; copyright.textContent = `© ${SINCE}–${new Date().getFullYear()} ${BRAND}`;
   track.innerHTML = FINAL.team.map(t => {
-    if (t.project) return `<a class="team-card" href="/projects/${t.project.slug}/" data-project-link="${t.project.slug}"><img data-src="${t.src}" alt="" width="282" height="361"><p class="team-label">${esc(t.project.title)}<span>${esc(t.project.year)}</span></p></a>`;
-    return `<article class="team-card"><img data-src="${t.src}" alt="${esc(t.name)}" width="282" height="361"><p class="team-label">${esc(t.name)}<span>${esc(t.role || '')}</span>${t.email ? `<a href="mailto:${esc(t.email)}">${esc(t.email)}</a>` : ''}</p></article>`;
+    if (t.project) return `<a class="team-card" href="/projects/${t.project.slug}/" data-project-link="${t.project.slug}"><img data-src="${esc(t.src)}" alt="" width="282" height="361"><p class="team-label">${esc(t.project.title)}<span>${esc(t.project.year)}</span></p></a>`;
+    const label = t.label ? `<p class="team-label" data-cv="scenes.studio.card2">${esc(t.label[0] || '')}${t.label.slice(1).map(l => `<span>${esc(l)}</span>`).join('')}</p>`
+      : `<p class="team-label" data-cv="@site:name,@site:role,@site:email">${esc(t.name)}<span>${esc(t.role || '')}</span>${t.email ? `<a href="mailto:${esc(t.email)}">${esc(t.email)}</a>` : ''}</p>`;
+    return `<article class="team-card" data-cv-img="${t.img}">${t.src ? `<img data-src="${esc(t.src)}" alt="${esc(t.name || '')}" width="282" height="361">` : ''}${label}</article>`;
   }).join('');
   [copy, title].forEach(wrapWords);
   const cards = [...track.children], pixels = cards.map(pixelCard);

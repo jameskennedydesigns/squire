@@ -1,7 +1,7 @@
 // SQUIRE — scene controller. Phases run in order:
 // entry → opening (notifications over the reel) → moment (tornado) → projects (dome)
 // → story (approach, clients, client stories) → final (studio). Case studies open from the dome.
-import { MESSAGES, MESSAGE_FACES, PROJECTS, BRAND, ENTRY } from './data.js';
+import { MESSAGES, OPENING, PROJECTS, BRAND, ENTRY, WORK, CASE } from './data.js';
 import { setupButtonPixels, setupArrowReveals, setupSpotlight, grainURL, reducedMotion } from './effects.js';
 import { runEntry, asterisk } from './entry.js';
 import { createMoment } from './moment.js';
@@ -11,6 +11,8 @@ import { createFinal } from './final.js';
 import { createCases } from './cases.js';
 import { setupMenu } from './menu.js';
 
+// Inside the Site Editor's canvas: window.CV = { scene, still } (still = edit mode, nothing moves)
+const CV = window.CV || null;
 const TIMING = { firstMessage: 1000, betweenMessages: 1900, settle: 600, arrival: 560, videoFade: 1400, dropStagger: 100, dropDuration: 1000 };
 const stage = document.querySelector('.stage');
 const opening = document.querySelector('.opening'), nextScene = document.querySelector('.next-scene');
@@ -19,6 +21,11 @@ const video = document.querySelector('.reel'), videoReveal = document.querySelec
 const live = document.querySelector('.announcements'), storyRoot = document.querySelector('.story');
 
 document.querySelector('[data-slot="joy-label"]').innerHTML = `${asterisk}<span>${ENTRY.since}</span>`;
+if (OPENING.reel && !/assets\/v2\/media\/reel\.mp4$/.test(OPENING.reel)) { video.removeAttribute('poster'); video.innerHTML = ''; video.src = OPENING.reel; }
+video.dataset.cvImg = 'scenes.opening.reel';
+document.querySelector('.projects-back .btn-label').textContent = WORK.back;
+document.querySelector('.projects-next .btn-label').textContent = WORK.next;
+document.querySelector('.case-back [data-cv]').textContent = CASE.back;
 document.querySelectorAll('[data-slot="brand"]').forEach(el => (el.textContent = BRAND));
 const grain = grainURL();
 document.querySelector('.story-viewport').style.setProperty('--grain', grain);
@@ -45,6 +52,7 @@ function updateRoute(route, push = false) {
   const slug = route.startsWith('project/') ? route.slice(8) : null;
   const url = slug ? `/projects/${slug}/` : PATHS[route];
   if (!url) return;
+  if (CV) { dispatchEvent(new CustomEvent('cv:route', { detail: route })); return; }   // the canvas has no address bar
   if (location.pathname + location.hash !== url) history[push ? 'pushState' : 'replaceState'](null, '', url);
   if (slug) document.title = `${PROJECTS.find(p => p.slug === slug)?.title} — ${BRAND}`;
   else document.title = TITLES[route] ? `${TITLES[route]} — ${BRAND}` : baseTitle;
@@ -61,7 +69,7 @@ const setPhase = value => {
 const moment = createMoment(nextScene);
 const story = createStory(route => { if (phase === 'story') updateRoute(route); });
 const dome = createDome(openProject);
-const cases = createCases(closeProject, slug => { cases.reset(); setPhase('case'); updateRoute(`project/${slug}`, true); cases.start(slug); });
+const cases = createCases(() => CV && CV.still ? dispatchEvent(new CustomEvent('cv:go', { detail: 'projects' })) : closeProject(), slug => { if (CV && CV.still) { dispatchEvent(new CustomEvent('cv:go', { detail: `project/${slug}` })); return; } cases.reset(); setPhase('case'); updateRoute(`project/${slug}`, true); cases.start(slug); });
 const finale = createFinal();
 const menu = setupMenu({ navigate: menuNavigate, onToggle: open => { menuOpen = open; syncMotion(); } });
 setupButtonPixels();
@@ -71,7 +79,7 @@ setupSpotlight(stage);
 // ---------------- opening: notifications ----------------
 let cards = [], expanded = false, pinnedOpen = false, animations = [];
 let tickAt = 0, elapsed = 0, deliveryFrame;
-const faces = MESSAGE_FACES.map(src => { const img = new Image(); img.alt = ''; img.width = img.height = 192; img.src = src; return img; });
+const faces = MESSAGES.map(m => { const img = new Image(); img.alt = ''; img.width = img.height = 192; if (m.face) img.src = m.face; return img; });
 const facesReady = Promise.allSettled(faces.map(i => i.decode()));
 
 function geometry() { const s = getComputedStyle(stack); return { height: stack.offsetHeight, gap: parseFloat(s.getPropertyValue('--card-gap')) || 12 }; }
@@ -91,13 +99,16 @@ function setExpanded(value) {
   expanded = value; stack.dataset.expanded = String(value); stack.setAttribute('aria-expanded', String(value)); layout();
 }
 function deliver() {
-  const message = MESSAGES[cards.length], face = faces[cards.length % faces.length];
+  const message = MESSAGES[cards.length], face = faces[cards.length];
   const card = document.createElement('li');
   card.className = 'notification';
-  card.innerHTML = `<div class="notification-glass"><div class="notification-content"><div class="portrait" aria-hidden="true"></div><div class="notification-copy"><div class="notification-meta"><span class="sender"></span><span class="timestamp">now</span></div><p class="message"></p></div></div></div>`;
-  card.querySelector('.portrait').append(face.cloneNode());
-  card.querySelector('.sender').textContent = message.sender;
-  card.querySelector('.message').textContent = message.text;
+  card.innerHTML = `<div class="notification-glass"><div class="notification-content"><div class="portrait" aria-hidden="true"></div><div class="notification-copy"><div class="notification-meta"><span class="sender"></span><span class="timestamp"></span></div><p class="message"></p></div></div></div>`;
+  const portrait = card.querySelector('.portrait');
+  if (face.src) portrait.append(face.cloneNode());
+  portrait.dataset.cvImg = `scenes.opening.n${message.n}.face`;
+  Object.assign(card.querySelector('.sender'), { textContent: message.sender }).dataset.cv = `scenes.opening.n${message.n}.sender`;
+  Object.assign(card.querySelector('.timestamp'), { textContent: OPENING.time }).dataset.cv = 'scenes.opening.time';
+  Object.assign(card.querySelector('.message'), { textContent: message.text }).dataset.cv = `scenes.opening.n${message.n}.text`;
   list.append(card); cards.push(card); layout();
   if (!reducedMotion.matches) animations.push(card.animate([
     // fast launch, then a damped bounce
@@ -115,16 +126,16 @@ function deliveryTick(now) {
   if (phase !== 'arriving') return;
   if (cards.length < MESSAGES.length && elapsed >= TIMING.firstMessage + cards.length * TIMING.betweenMessages) deliver();
   const readyAt = TIMING.firstMessage + (MESSAGES.length - 1) * TIMING.betweenMessages + TIMING.settle;
-  if (cards.length === MESSAGES.length && elapsed >= readyAt) {
-    setPhase('ready');
-    document.querySelector('.opening-continue').disabled = false;
-    stack.dataset.ready = 'true'; stack.setAttribute('aria-disabled', 'false');
-    stack.setAttribute('aria-label', 'Continue to the next section. Hover or focus to expand the messages.');
-    wheel.reset();
-    if (document.activeElement === stack) setExpanded(true);
-    return;
-  }
+  if (cards.length === MESSAGES.length && elapsed >= readyAt) { finishArrival(); return; }
   deliveryFrame = requestAnimationFrame(deliveryTick);
+}
+function finishArrival() {
+  setPhase('ready');
+  document.querySelector('.opening-continue').disabled = false;
+  stack.dataset.ready = 'true'; stack.setAttribute('aria-disabled', 'false');
+  stack.setAttribute('aria-label', 'Continue to the next section. Hover or focus to expand the messages.');
+  wheel.reset();
+  if (document.activeElement === stack) setExpanded(true);
 }
 async function exitIntro() {
   if (phase !== 'ready') return;
@@ -185,6 +196,7 @@ function replay(fromEntry = false) {
   setTimeout(reveal, 3000);
   if (!paused && !document.hidden) video.play().catch(() => {});
   elapsed = 0; tickAt = performance.now();
+  if (CV && CV.still) { reveal(); while (cards.length < MESSAGES.length) deliver(); finishArrival(); setExpanded(true); return; }
   facesReady.then(() => { if (run !== generation || phase !== 'arriving') return; tickAt = performance.now(); deliveryFrame = requestAnimationFrame(deliveryTick); });
 }
 
@@ -239,6 +251,7 @@ function returnToPortfolioFromStory() { if (phase !== 'story') return; story.res
 function returnToTestimonials() { if (phase !== 'final') return; finale.reset(); setPhase('story'); story.resumeTestimonials(); wheel.reset(); }
 async function openProject(slug, card) {
   if (phase !== 'projects' || !SLUGS.includes(slug)) return;
+  if (CV && CV.still) { dispatchEvent(new CustomEvent('cv:go', { detail: `project/${slug}` })); return; }
   const run = generation; setPhase('case-transition');
   await dome.openProject(card);
   if (run !== generation) return;
@@ -273,7 +286,7 @@ const wheel = (() => {
   };
 })();
 addEventListener('wheel', e => {
-  if (e.ctrlKey || menuOpen) return;
+  if (e.ctrlKey || menuOpen || (CV && CV.still)) return;
   const vertical = Math.abs(e.deltaY) > Math.abs(e.deltaX);
   if (phase === 'projects' || phase === 'case') return;
   if (phase === 'final') { if (e.deltaY < -25 && vertical) { e.preventDefault(); returnToTestimonials(); } return; }
@@ -303,6 +316,7 @@ addEventListener('wheel', e => {
 
 let touchY = null, touchAtEnd = false;
 addEventListener('touchstart', e => {
+  if (CV && CV.still) { touchY = null; return; }
   if (e.target.closest('.testimonials,.team-strip,dialog')) { touchY = null; return; }
   touchAtEnd = phase === 'story' && story.atEnd();
   touchY = ['ready', 'final', 'next'].includes(phase) || (phase === 'story' && (storyRoot.scrollTop <= 1 || touchAtEnd)) ? e.touches[0].clientY : null;
@@ -317,7 +331,7 @@ addEventListener('touchend', e => {
   touchY = null;
 }, { passive: true });
 addEventListener('keydown', e => {
-  if (menuOpen || phase === 'projects' || phase === 'case') return;
+  if (menuOpen || phase === 'projects' || phase === 'case' || (CV && CV.still)) return;
   const inControl = e.target.closest('button,a,input,textarea');
   if (phase === 'final' && ['ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); returnToTestimonials(); return; }
   if (phase === 'story') {
@@ -362,16 +376,19 @@ function menuNavigate(href) {
   moment.reset(); story.reset(); dome.reset(); finale.reset(); cases.reset();
   opening.getAnimations({ subtree: true }).forEach(a => a.cancel());
   hide(nextScene);
-  if (route.startsWith('project/')) history.pushState(null, '', url.pathname);
+  if (CV && CV.still) { dispatchEvent(new CustomEvent('cv:go', { detail: route })); return true; }   // the canvas loads it
+  if (CV) { /* preview: no address bar to update */ }
+  else if (route.startsWith('project/')) history.pushState(null, '', url.pathname);
   openSection(route);
   if (route === 'contact') menu.openContact();
   return true;
 }
-addEventListener('popstate', () => menuNavigate(location.pathname + location.hash) || location.reload());
+if (!CV) addEventListener('popstate', () => menuNavigate(location.pathname + location.hash) || location.reload());
 
 // ---------------- boot ----------------
 document.documentElement.classList.add('experience-ready');
 syncMotion();
-const first = readRoute(location.hash, location.pathname);
-if (first === 'loader') runEntry({ stage, onEnter: async () => { moment.prepare(); replay(true); } });
-else { openSection(first); if (first === 'contact') { history.replaceState(null, '', '/studio/'); menu.openContact(); } }
+const first = CV ? (CV.scene || 'loader') : readRoute(location.hash, location.pathname);
+if (first === 'loader' || first === 'entry') runEntry({ stage, onEnter: async () => { moment.prepare(); replay(true); } });
+else if (first === 'search') { openSection('studio'); menu.open(); }
+else { openSection(first); if (first === 'contact') { if (!CV) history.replaceState(null, '', '/studio/'); menu.openContact(); } }
