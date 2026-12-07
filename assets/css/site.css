@@ -540,13 +540,19 @@ select.field.has-v{color:var(--fg)}
 .work-page{height:100vh;overflow:hidden}
 .canvas-wrap{position:fixed;inset:0;overflow:hidden;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none}
 .canvas-wrap.dragging{cursor:grabbing}
-.canvas{position:absolute;left:50%;top:50%;width:2600px;height:2300px;margin:-1150px 0 0 -1300px}
+.canvas{position:absolute;left:50%;top:50%;width:3380px;height:2990px;margin:-1495px 0 0 -1690px}
 .canvas .item{position:absolute;left:0;top:0;will-change:transform}
 .wcard{position:relative;display:block;overflow:clip}
 /* Flat discs: the card is a round, transparent hit area; discs.js draws the disc on .disc-layer */
 .wcard.wdisc{border-radius:50%;-webkit-tap-highlight-color:transparent}
-.wcard.wdisc.portrait{width:420px;height:420px}
-.wcard.wdisc.landscape{width:480px;height:480px}
+.wcard.wdisc.portrait{width:580px;height:580px}
+.wcard.wdisc.landscape{width:660px;height:660px}
+/* phones keep the smaller discs on the original 2600×2300 tile */
+@media (max-width:767px){
+  .canvas{width:2600px;height:2300px;margin:-1150px 0 0 -1300px}
+  .wcard.wdisc.portrait{width:420px;height:420px}
+  .wcard.wdisc.landscape{width:480px;height:480px}
+}
 .disc-layer{position:absolute;inset:0;pointer-events:none;z-index:1}
 .wcard .nm{position:absolute;left:24px;right:24px;bottom:24px;color:#fff;font-size:48px;line-height:120%;letter-spacing:-.02em;font-weight:500;overflow:hidden;opacity:0}
 .work-title{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:0;display:flex;flex-direction:column;align-items:flex-end;gap:0;pointer-events:none}

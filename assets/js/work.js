@@ -7,16 +7,40 @@
   const S = window.SITE;
   const wrap = $('#canvas-wrap'), canvas = $('#canvas');
 
-  /* Slot positions (% of the 2600×2300 tile) — exact values from the original,
+  /* Slot positions (% of the tile: 3380×2990 on desktop, 2600×2300 on phones) — exact values from the original,
      listed in its DOM order (12 → 01). The projects (up to 6) repeat across the slots
      so the canvas stays as dense as the original. */
   const SLOTS = [
     [17, 13], [61, 10], [86, 87], [88, 18], [13, 77], [86, 56],
     [38, 89], [13, 45], [38, 25], [61, 71], [37, 60], [66, 39]
   ];
+  /* Which project goes in which slot. The projects repeat to fill the 12 slots, so
+     spread the copies: no project sits next to a copy of itself (the canvas wraps,
+     so distances wrap too). Deterministic: the same projects always give the same
+     layout, and the most central slot shows the first project. */
+  function spread(n) {
+    const m = SLOTS.length, a = SLOTS.map((_, k) => k % n);
+    if (n < 2 || n >= m) return a;
+    const W = 2600, H = 2300;   // tile proportions
+    const D = SLOTS.map(p => SLOTS.map(q => { let dx = Math.abs(p[0] - q[0]) / 100 * W, dy = Math.abs(p[1] - q[1]) / 100 * H; dx = Math.min(dx, W - dx); dy = Math.min(dy, H - dy); return Math.hypot(dx, dy); }));
+    // score: the closest any two copies get (first), then how far each copy is from its nearest twin
+    const score = c => { let min = Infinity, sum = 0; for (let i = 0; i < m; i++) { let near = Infinity; for (let j = 0; j < m; j++) if (j !== i && c[j] === c[i]) near = Math.min(near, D[i][j]); min = Math.min(min, near); sum += near; } return min * 1e3 + sum / m; };
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    let best = a.slice(), bestS = score(best);
+    for (let r = 0; r < 24; r++) {   // a few shuffled starts, each improved by swapping slots
+      const c = a.slice(); if (r) for (let i = m - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [c[i], c[j]] = [c[j], c[i]]; }
+      let s = score(c), up = true;
+      while (up) { up = false; for (let i = 0; i < m; i++) for (let j = i + 1; j < m; j++) if (c[i] !== c[j]) { [c[i], c[j]] = [c[j], c[i]]; const t = score(c); if (t > s + 1e-9) { s = t; up = true; } else [c[i], c[j]] = [c[j], c[i]]; } }
+      if (s > bestS) { bestS = s; best = c.slice(); }
+    }
+    const order = SLOTS.map((_, k) => k).sort((i, j) => Math.hypot(SLOTS[i][0] - 50, SLOTS[i][1] - 50) - Math.hypot(SLOTS[j][0] - 50, SLOTS[j][1] - 50));
+    const rank = new Map(); order.forEach(k => { if (!rank.has(best[k])) rank.set(best[k], rank.size); });
+    return best.map(c => rank.get(c));
+  }
   const projects = S.projects.slice(0, 6);
+  const slotProject = spread(projects.length);
   SLOTS.forEach((pos, k) => {
-    const p = projects[(SLOTS.length - 1 - k) % projects.length];
+    const p = projects[slotProject[k]];
     const el = document.createElement('div');
     el.className = 'item';
     el.style.left = pos[0] + '%';
