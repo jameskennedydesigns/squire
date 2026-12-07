@@ -309,6 +309,11 @@ a{color:inherit}
 .case-credits h2{margin:0 0 12px;font:inherit;color:#333}
 .case-credits p{margin:0;white-space:pre-line}
 .case-return{margin-top:70px;gap:15px;padding:21.5px 24.6px;border-radius:26.4px;font-size:16.9px;background:rgba(64,64,64,.6)}
+/* text reveal: line-by-line block wipe (assets/v2/js/text-reveal.js) */
+[data-trb=wait]{visibility:hidden!important}
+trb-line{position:relative;display:block;width:max-content;max-width:100%;overflow:hidden;white-space:nowrap}
+trb-text{display:block;opacity:0}
+trb-wipe{position:absolute;top:0;left:0;width:101%;height:101%;z-index:1;pointer-events:none;will-change:transform;transform:scaleX(0)}
 .card-pixels{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;image-rendering:pixelated}
 .card-resolving>:not(.card-pixels){visibility:hidden}
 

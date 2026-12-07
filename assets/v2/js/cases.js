@@ -2,6 +2,13 @@
 // block rises 100px and resolves from a pixel mosaic as it scrolls into view.
 import { PROJECTS, still, isVideo, BRAND, CASE } from './data.js';
 import { pixelCard, reducedMotion } from './effects.js';
+import { playTextReveal, holdText } from './text-reveal.js';
+
+// Text on project pages arrives line by line behind a black block; each group plays when its top passes 90% of the view.
+const TEXT = '.case-intro,.case-meta dt,.case-meta dd,.case-description h1,.case-logo p,.case-panel p,.case-panel h2,.case-paragraph h2,.case-paragraph p,.case-stat strong,.case-stat span,.case-footer-copy>p,.case-credits h2,.case-credits p';
+const TEXT_GROUPS = '.case-description,.case-logo,.case-panel,.case-paragraph,.case-stat,.case-footer-copy,.case-footer>div:last-child';
+const TEXT_REVEAL = { blockColor: '#000', direction: 'left', duration: .75, stagger: .15 };
+const textOnly = block => !block.querySelector('img,video') && !block.classList.contains('case-empty') && !!block.querySelector(TEXT);
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const arrow = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -83,7 +90,7 @@ function page(p, i) {
 export function createCases(onBack, onOpen) {
   const root = document.querySelector('.case-studies');
   root.insertAdjacentHTML('beforeend', PROJECTS.map(page).join(''));
-  let observer, warm, effects = new WeakMap(), active = false, paused = reducedMotion.matches, generation = 0, animations = [];
+  let observer, warm, textObserver, textReveals = [], effects = new WeakMap(), active = false, paused = reducedMotion.matches, generation = 0, animations = [];
   const visibleVideos = new Set();
 
   const media = () => root.querySelectorAll('video').forEach(v => {
@@ -105,6 +112,7 @@ export function createCases(onBack, onOpen) {
   }
   async function reveal(block, run) {
     if (reducedMotion.matches) { wakeMedia(block); block.classList.add('case-revealed'); return; }
+    if (textOnly(block)) { block.classList.add('case-revealed'); animations.push(block.animate([{ transform: 'translateY(100px)', opacity: .3 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 1100, easing: 'cubic-bezier(.16,1,.3,1)' })); return; }
     const { fx, ready } = prepare(block);
     await ready;
     if (run !== generation) { fx.remove(); return; }
@@ -137,7 +145,21 @@ export function createCases(onBack, onOpen) {
         if (e.isIntersecting && !e.target.dataset.revealed) { e.target.dataset.revealed = 'true'; reveal(e.target, run); }
       }
     }, { root, threshold: .01 });
-    page.querySelectorAll('.case-block').forEach(b => { warm.observe(b); observer.observe(b); });
+    page.querySelectorAll('.case-block').forEach(b => { if (!textOnly(b)) warm.observe(b); observer.observe(b); });
+    if (!reducedMotion.matches) {
+      // the box a text group sits in must be showing (and done resolving) before its words wipe in
+      const shown = el => { const box = el.closest('.case-block,.case-hero>*'); return !box || (box.classList.contains('case-revealed') && !box.classList.contains('card-resolving')); };
+      const whenShown = el => new Promise(res => { const check = () => run !== generation ? res(false) : shown(el) ? res(true) : requestAnimationFrame(check); check(); });
+      textObserver = new IntersectionObserver(entries => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          textObserver.unobserve(e.target);
+          const targets = [...e.target.querySelectorAll(TEXT)];
+          whenShown(e.target).then(ok => { if (ok && targets.length) textReveals.push(playTextReveal(targets, TEXT_REVEAL)); });
+        }
+      }, { root, rootMargin: '0px 0px -10% 0px', threshold: 0 });
+      page.querySelectorAll(TEXT_GROUPS).forEach(g => { const t = g.querySelectorAll(TEXT); if (!t.length) return; t.forEach(holdText); textObserver.observe(g); });
+    }
     const cover = page.querySelector('.case-cover');
     if (cover.querySelector('video')) observer.observe(cover);
     media();
@@ -145,7 +167,9 @@ export function createCases(onBack, onOpen) {
   }
   function reset() {
     generation++; active = false;
-    observer?.disconnect(); warm?.disconnect(); effects = new WeakMap(); visibleVideos.clear();
+    observer?.disconnect(); warm?.disconnect(); textObserver?.disconnect();
+    textReveals.forEach(r => r.cancel()); textReveals = [];
+    root.querySelectorAll('[data-trb]').forEach(el => delete el.dataset.trb); effects = new WeakMap(); visibleVideos.clear();
     animations.forEach(a => a.cancel()); animations = []; media();
     root.hidden = true; root.inert = true;
     root.querySelectorAll('.case-page').forEach(p => (p.hidden = true));
