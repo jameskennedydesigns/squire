@@ -59,8 +59,8 @@ export async function runEntry({ stage, onEnter }) {
   since.innerHTML = `${asterisk}<span data-cv="scenes.entry.since"></span>`; since.lastElementChild.textContent = ENTRY.since;
   const status = entry.querySelector('.entry-status'); status.textContent = ENTRY.status; status.dataset.cv = 'scenes.entry.status';
   const label = entry.querySelector('.enter-label'); label.textContent = ENTRY.button; label.dataset.cv = 'scenes.entry.button';
-  if (image.getAttribute('src') !== ENTRY.image) image.src = ENTRY.image;
-  entry.dataset.cvImg = 'scenes.entry.image';
+  if (ENTRY.image && image.getAttribute('src') !== ENTRY.image) image.src = ENTRY.image;
+  entry.dataset.cvImg = ENTRY.keys.join(',');
   mark.innerHTML = `<span class="ghost">${BRAND}<sup>®</sup></span><span class="fill" aria-hidden="true">${BRAND}<sup>®</sup></span>`;
   const reduced = reducedMotion.matches;
   await document.fonts.load('500 100px "Inter Display"').catch(() => {});

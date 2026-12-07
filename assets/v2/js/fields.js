@@ -37,10 +37,43 @@ export const FIELDS = /*FIELDS*/[
 },
 {
 "scene": "Entry & opening",
-"section": "Loading screen",
+"section": "Loading screen photos",
 "key": "scenes.entry.image",
-"label": "Background photo",
+"label": "Photo 1",
 "default": "assets/v2/media/project-pedul-gallery5-l.webp",
+"type": "image",
+"hint": "Each visit shows one of these photos at random. Add up to five."
+},
+{
+"scene": "Entry & opening",
+"section": "Loading screen photos",
+"key": "scenes.entry.image2",
+"label": "Photo 2",
+"default": "",
+"type": "image"
+},
+{
+"scene": "Entry & opening",
+"section": "Loading screen photos",
+"key": "scenes.entry.image3",
+"label": "Photo 3",
+"default": "",
+"type": "image"
+},
+{
+"scene": "Entry & opening",
+"section": "Loading screen photos",
+"key": "scenes.entry.image4",
+"label": "Photo 4",
+"default": "",
+"type": "image"
+},
+{
+"scene": "Entry & opening",
+"section": "Loading screen photos",
+"key": "scenes.entry.image5",
+"label": "Photo 5",
+"default": "",
 "type": "image"
 },
 {
@@ -186,6 +219,279 @@ export const FIELDS = /*FIELDS*/[
 "label": "Hint at the bottom",
 "default": "Drag to explore",
 "type": "text"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m1",
+"label": "Moment 1",
+"default": "assets/v2/media/project-flx-sports-image-s.webp",
+"type": "image",
+"hint": "Top to bottom down the cylinder. Remove one to drop it; videos play muted."
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m2",
+"label": "Moment 2",
+"default": "assets/v2/media/project-dova-image-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m3",
+"label": "Moment 3",
+"default": "assets/v2/media/project-pedul-image-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m4",
+"label": "Moment 4",
+"default": "assets/v2/media/project-caravan-image-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m5",
+"label": "Moment 5",
+"default": "assets/v2/media/project-partanna-image-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m6",
+"label": "Moment 6",
+"default": "assets/v2/media/project-flx-sports-disc-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m7",
+"label": "Moment 7",
+"default": "assets/v2/media/project-dova-disc-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m8",
+"label": "Moment 8",
+"default": "assets/v2/media/project-pedul-disc-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m9",
+"label": "Moment 9",
+"default": "assets/v2/media/project-caravan-disc-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m10",
+"label": "Moment 10",
+"default": "assets/v2/media/project-partanna-disc-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m11",
+"label": "Moment 11",
+"default": "assets/v2/media/project-flx-sports-gallery1-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m12",
+"label": "Moment 12",
+"default": "assets/v2/media/project-dova-gallery1-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m13",
+"label": "Moment 13",
+"default": "assets/v2/media/project-pedul-gallery1-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m14",
+"label": "Moment 14",
+"default": "assets/v2/media/project-caravan-gallery1-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m15",
+"label": "Moment 15",
+"default": "assets/v2/media/project-partanna-gallery1-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m16",
+"label": "Moment 16",
+"default": "assets/v2/media/project-flx-sports-gallery2-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m17",
+"label": "Moment 17",
+"default": "assets/v2/media/project-dova-gallery2-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m18",
+"label": "Moment 18",
+"default": "assets/v2/media/project-pedul-gallery2-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m19",
+"label": "Moment 19",
+"default": "assets/v2/media/project-caravan-gallery2-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m20",
+"label": "Moment 20",
+"default": "assets/v2/media/project-partanna-gallery2-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m21",
+"label": "Moment 21",
+"default": "assets/v2/media/project-flx-sports-gallery3-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m22",
+"label": "Moment 22",
+"default": "assets/v2/media/project-dova-gallery3-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m23",
+"label": "Moment 23",
+"default": "assets/v2/media/project-pedul-gallery3-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m24",
+"label": "Moment 24",
+"default": "assets/v2/media/project-caravan-gallery3-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m25",
+"label": "Moment 25",
+"default": "assets/v2/media/project-partanna-gallery3-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m26",
+"label": "Moment 26",
+"default": "assets/v2/media/project-dova-gallery4-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m27",
+"label": "Moment 27",
+"default": "assets/v2/media/project-pedul-gallery4-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m28",
+"label": "Moment 28",
+"default": "assets/v2/media/project-caravan-gallery4-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m29",
+"label": "Moment 29",
+"default": "assets/v2/media/project-partanna-gallery4-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m30",
+"label": "Moment 30",
+"default": "assets/v2/media/project-pedul-gallery5-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m31",
+"label": "Moment 31",
+"default": "assets/v2/media/project-caravan-gallery5-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m32",
+"label": "Moment 32",
+"default": "assets/v2/media/project-partanna-gallery5-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m33",
+"label": "Moment 33",
+"default": "assets/v2/media/project-pedul-gallery6-s.webp",
+"type": "image"
+},
+{
+"scene": "Moments",
+"section": "Cylinder of moments",
+"key": "scenes.moment.m34",
+"label": "Moment 34",
+"default": "assets/v2/media/project-caravan-gallery6-s.webp",
+"type": "image"
 },
 {
 "scene": "Work",

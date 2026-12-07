@@ -1,6 +1,6 @@
 // Moment: project stills rise from below as a scattered cloud, then assemble
 // into a slowly turning cylinder around the headline. Drag to spin and tilt.
-import { GALLERY, MOMENT } from './data.js';
+import { MOMENTS, MOMENT } from './data.js';
 import { clamp, mix, smooth, reducedMotion } from './effects.js';
 
 export function createMoment(scene) {
@@ -26,20 +26,27 @@ export function createMoment(scene) {
   const canContinue = () => active && (formed || (headlineDone && flight >= 3500));
   const sync = () => { if (canContinue()) formed = true; next.disabled = !formed; };
 
-  const shuffle = list => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
   function prepare(fresh = false) {
     if (fresh) { deck.replaceChildren(); prepared = null; items = []; }
     if (prepared) return prepared;
-    items = shuffle(GALLERY).slice(0, 34).map((asset, index) => {
+    items = MOMENTS.map((asset, index) => {
       const card = document.createElement('div');
       card.className = 'tornado-card';
-      const img = new Image();
-      img.alt = ''; img.decoding = 'async'; img.src = asset.src;
+      card.dataset.cvImg = asset.key;
+      let img, ready;
+      if (asset.video) {
+        img = document.createElement('video');
+        img.muted = img.loop = img.playsInline = img.autoplay = true; img.preload = 'auto'; img.src = asset.src;
+        ready = new Promise(r => { img.addEventListener('loadeddata', r, { once: true }); img.addEventListener('error', r, { once: true }); });
+      } else {
+        img = new Image(); img.alt = ''; img.decoding = 'async'; img.src = asset.src;
+        ready = img.decode();
+      }
       img.addEventListener('error', () => (card.style.visibility = 'hidden'));
       card.append(img); deck.append(card);
-      return { card, img, index, scatter: Math.random() - .5, spin: (Math.random() - .5) * 110 };
+      return { card, img, ready, index, scatter: Math.random() - .5, spin: (Math.random() - .5) * 110 };
     });
-    prepared = Promise.allSettled([...items.map(i => i.img.decode()), document.fonts.load('500 25px "Inter Display"')]);
+    prepared = Promise.allSettled([...items.map(i => i.ready), document.fonts.load('500 25px "Inter Display"')]);
     layout();
     return prepared;
   }

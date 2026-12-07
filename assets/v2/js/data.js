@@ -76,16 +76,6 @@ export const PROJECTS = (S.projects || []).slice(0, 6).map((p, index) => {
   };
 });
 
-// Every still from the projects, for the tornado.
-export const GALLERY = (() => {
-  const seen = new Set(), out = [];
-  PROJECTS.forEach(p => [p.cover, p.disc, ...p.media].forEach(src => {
-    const s = still(src, 's');
-    if (s && !seen.has(s)) { seen.add(s); out.push({ src: s, size: stillSize(src) }); }
-  }));
-  return out;
-})();
-
 // The two portraits (Studio team strip).
 export const PORTRAITS = [1, 2].map(i => { const src = image(`home.about-single-person.img${i}`); return still(src, 'l') || src; });
 
@@ -94,13 +84,23 @@ export const MESSAGES = [1, 2, 3, 4].map(i => ({ sender: t(`scenes.opening.n${i}
   .filter(m => m.text || m.sender);
 export const OPENING = { time: t('scenes.opening.time'), reel: image('scenes.opening.reel') };
 
+// Entry photos: one is shown at random on each visit (the first one in the Site Editor).
+const ENTRY_KEYS = ['scenes.entry.image', 'scenes.entry.image2', 'scenes.entry.image3', 'scenes.entry.image4', 'scenes.entry.image5'];
+const entryPhotos = ENTRY_KEYS.map(image).filter(Boolean).map(src => still(src, 'l') || src);
 export const ENTRY = {
-  image: still(image('scenes.entry.image'), 'l') || image('scenes.entry.image'),
+  keys: ENTRY_KEYS,
+  image: window.CV ? entryPhotos[0] || '' : entryPhotos[Math.random() * entryPhotos.length | 0] || '',
   intro: t('scenes.entry.intro'),
   since: t('scenes.entry.since'),
   status: t('scenes.entry.status'),
   button: t('scenes.entry.button')
 };
+
+// The cylinder of moments, top to bottom. An emptied or removed slot drops out.
+export const MOMENTS = Array.from({ length: 34 }, (_, i) => {
+  const key = `scenes.moment.m${i + 1}`, src = image(key);
+  return src ? { key, src: isVideo(src) ? src : still(src, 's') || src, video: isVideo(src) } : null;
+}).filter(Boolean);
 
 export const MOMENT = { top: t('scenes.moment.top'), insert: t('scenes.moment.insert'), bottom: t('scenes.moment.bottom'), hint: t('scenes.moment.hint') };
 export const WORK = { back: t('scenes.work.back'), next: t('scenes.work.continue') };

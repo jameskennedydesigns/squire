@@ -174,6 +174,12 @@ nav.pages .grp:first-child{margin-top:4px}
 .cv-pop .fld>span{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;color:var(--muted)}
 .cv-pop .fld textarea{resize:vertical;min-height:40px}
 .cv-pop .fld .linkbtn{font-size:12px}
+.pick.set{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.pick.set button{display:flex;flex-direction:column;gap:6px;align-items:stretch;padding:0;border:0;background:none;aspect-ratio:auto;overflow:visible;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.pick.set .t{aspect-ratio:4/3;overflow:hidden;background:var(--ph);display:grid;place-items:center;color:var(--muted);font-size:12px}
+.pick.set .t img,.pick.set .t video{width:100%;height:100%;object-fit:cover;display:block}
+.pick.set button:hover .t,.pick.set button:focus-visible .t{outline:2px solid var(--fg);outline-offset:2px}
+.pick.set b{font-size:12px;font-weight:500}
 .cv-pop .acts{display:flex;justify-content:flex-end;gap:8px;align-items:center}
 .cv-pop .hint{margin:0}
 .thumb video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -230,8 +236,8 @@ const DATA = /*__DATA__*/null;
   // The new site, scene by scene (assets/v2/js/fields.js), then the classic pages it replaced.
   const PAGES = [
     { id: 'site-settings', name: 'Site settings', eyebrow: 'Everywhere', intro: 'Your name, brand, location and contact details. They appear in the header, the studio address, the badge and wherever {name}, {brand}, {city}, {email} or {since} is used.' },
-    { id: 's-opening', group: 'Your site, scene by scene', name: 'Entry & opening', page: 'Scene: Entry & opening', scene: 'entry', eyebrow: 'Loading screen · notifications · reel', intro: 'The first screen (the photo resolving behind the wordmark and the Enter button), then the four notifications that arrive over the reel.' },
-    { id: 's-moments', name: 'Moments', page: 'Scene: Moments', scene: 'moment', eyebrow: '/#/moment', intro: 'The whirl of project images that settles into a ring, and the headline that resolves from pixels. The images come from your projects.' },
+    { id: 's-opening', group: 'Your site, scene by scene', name: 'Entry & opening', page: 'Scene: Entry & opening', scene: 'entry', eyebrow: 'Loading screen · notifications · reel', intro: 'The first screen (a photo, picked at random from your loading screen photos, resolving behind the wordmark and the Enter button), then the four notifications that arrive over the reel.' },
+    { id: 's-moments', name: 'Moments', page: 'Scene: Moments', scene: 'moment', eyebrow: '/#/moment', intro: 'The whirl of images that settles into a turning cylinder, and the headline that resolves from pixels. Every image in the cylinder is its own moment: replace or remove each one, here or by clicking it on the canvas.' },
     { id: 's-work', name: 'Work & projects', page: 'Scene: Work', scene: 'projects', eyebrow: '/projects/ + every project page', intro: 'The curved grid of your projects (up to 6) and everything on each project page: copy, stats, cover and gallery images. Use the arrows to set the order the grid starts with.' },
     { id: 's-approach', name: 'Approach', page: 'Scene: Approach', scene: 'approach', eyebrow: '/approach/', intro: 'The about copy that lights up as you scroll, the headline with its folding word, and the wall of client names.' },
     { id: 's-stories', name: 'Client stories', page: 'Scene: Client stories', scene: 'testimonials', eyebrow: '/#/testimonials', intro: 'The two quote cards. The cards between them show a result from each project, taken from that project’s stats.' },
@@ -523,14 +529,19 @@ const DATA = /*__DATA__*/null;
       </div></div>`;
   }
   function imageRow(f, k, v, ch, kind, extraAttr = '') {
+    const gone = v === 'none'; if (gone) v = '';
+    const scene = kind === 'text' && /^scenes\./.test(k);
     const src = imgSrc(v), isLogo = /logo/i.test(f.label);
     const local = v && !/^(https?:|data:|asset:|\/)/.test(v);
     const isDefault = f.default && v === f.default && !ch;
     const vid = /\.(mp4|webm|mov)(\?|#|$)/i.test(v || '') || /^video\//.test(assetTypes[String(v).replace(/^asset:/, '')] || '');
-    const thumb = !v ? 'Placeholder' : vid ? `<video src="${esc(local ? 'site/' + v : src)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(local ? 'site/' + v : src)}" alt="">`;
+    const thumb = gone ? 'Removed' : !v ? (scene ? 'Empty' : 'Placeholder') : vid ? `<video src="${esc(local ? 'site/' + v : src)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(local ? 'site/' + v : src)}" alt="">`;
     return `<div class="row ${ch ? 'changed' : ''}" data-key="${esc(k)}">
       <div class="meta"><label>${esc(f.label)}</label><span class="key">${esc(k)}</span>
-        <div class="acts">${v && !isDefault ? `<button class="linkbtn" data-imgclear="${esc(k)}" ${extraAttr} type="button">${f.default ? 'Back to default' : 'Back to placeholder'}</button>` : ''}</div></div>
+        <div class="acts">${scene
+          ? (ch && f.default ? `<button class="linkbtn" data-imgclear="${esc(k)}" type="button">Back to default</button>` : '')
+            + (v ? `<button class="linkbtn" ${f.default ? `data-imgnone="${esc(k)}"` : `data-imgclear="${esc(k)}"`} type="button">Remove</button>` : '')
+          : v && !isDefault ? `<button class="linkbtn" data-imgclear="${esc(k)}" ${extraAttr} type="button">${f.default ? 'Back to default' : 'Back to placeholder'}</button>` : ''}</div></div>
       <div class="img" data-dropimg="${esc(k)}" ${extraAttr}>
         <div class="thumb ${isLogo ? 'logo' : ''}">${thumb}</div>
         <div class="ctl2">
@@ -720,7 +731,8 @@ const DATA = /*__DATA__*/null;
     if (d.pmove) { e.preventDefault(); const [i, dir] = d.pmove.split(':').map(Number); moveProject(i, dir); return; }
     if (d.reset) { delete state.text[d.reset]; delete state.links[d.reset]; delete state.images[d.reset]; }
     else if (d.sreset) state.site[d.sreset] = clone(DEF.site[d.sreset]);
-    else if (d.imgclear) { setImage(d.imgclear, d.ipath, '', false); }
+    else if (d.imgclear) { setImage(d.imgclear, d.ipath, '', false); if (/^scenes\./.test(d.imgclear)) render(); }
+    else if (d.imgnone) state.images[d.imgnone] = 'none';
     else if (d.socialadd !== undefined) state.site.socials.push({ label: 'New link', href: 'https://' });
     else if (d.socialdel) state.site.socials.splice(+d.socialdel, 1);
     else if (d.postadd !== undefined) { state.site.posts.push({ slug: 'new-note-' + (state.site.posts.length + 1), title: 'New note', date: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }), excerpt: 'A one-line summary of this note.' }); openCards.add('n' + (state.site.posts.length - 1)); }
@@ -931,7 +943,8 @@ const DATA = /*__DATA__*/null;
     if (kind === 'img') { if (ref === undefined) delete state.images[key]; else state.images[key] = ref; }
     else if (kind === 'pimg') setPath(key === 'cover' ? `projects.${projIndex()}.image` : `projects.${projIndex()}.case.${key}`, ref || '');
   }
-  function pickImage(title) {
+  // opts.scene: a scene image, which can go back to its default or be removed from the site
+  function pickImage(title, opts = {}) {
     return new Promise(resolve => {
       const root = document.getElementById('modal-root');
       const done = v => { root.innerHTML = ''; resolve(v); };
@@ -940,7 +953,9 @@ const DATA = /*__DATA__*/null;
         ${assets ? `<div class="pick-drop" id="pk-drop"><label class="btn" style="cursor:pointer">Upload from your computer<input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" hidden id="pk-file"></label><span class="hint">or drop a file here. Large photos are resized for the web.</span></div>` : '<p class="hint">Uploading needs edit access to this page.</p>'}
         <div><div class="eyebrow" style="margin-bottom:8px">Or use one you already uploaded</div><div class="pick" id="pk-grid"><span class="hint">Loading…</span></div></div>
         <div class="url" style="display:flex;gap:8px"><input class="f" id="pk-url" placeholder="Or paste an image URL / site path (assets/img/…)"><button class="btn ghost small" type="button" id="pk-use">Use</button></div>
-        <div class="acts"><button class="btn ghost small" type="button" id="pk-ph">Back to gray placeholder</button><button class="btn ghost small" type="button" id="pk-cancel">Cancel</button></div>
+        <div class="acts">${opts.scene
+          ? `${opts.hasDefault ? '<button class="btn ghost small" type="button" id="pk-ph">Back to default</button>' : ''}<button class="btn ghost small" type="button" id="pk-none">Remove from the site</button>`
+          : '<button class="btn ghost small" type="button" id="pk-ph">Back to gray placeholder</button>'}<button class="btn ghost small" type="button" id="pk-cancel">Cancel</button></div>
       </div></div>`;
       const up = async f => {
         if (!f) return;
@@ -949,7 +964,8 @@ const DATA = /*__DATA__*/null;
       };
       root.querySelector('.modal').onclick = e => { if (e.target.classList.contains('modal')) done(null); };
       document.getElementById('pk-cancel').onclick = () => done(null);
-      document.getElementById('pk-ph').onclick = () => done(undefined);
+      const ph = document.getElementById('pk-ph'); if (ph) ph.onclick = () => done(undefined);
+      const none = document.getElementById('pk-none'); if (none) none.onclick = () => done(opts.hasDefault ? 'none' : undefined);
       document.getElementById('pk-use').onclick = () => { const v = document.getElementById('pk-url').value.trim(); if (v) done(v); };
       const fi = document.getElementById('pk-file'); if (fi) fi.onchange = () => up(fi.files[0]);
       const dz = document.getElementById('pk-drop');
@@ -1160,9 +1176,10 @@ const DATA = /*__DATA__*/null;
   }
   async function editImage(spec, slug) {
     closePop(true);
-    const ref = await pickImage('Replace this image or video');
-    if (ref === null) return;
+    if (spec.includes(',')) return editImageSet(spec.split(','));
     const m = spec.match(/^@pimg:(.+)$/);
+    const ref = await pickImage('Replace this image or video', m ? {} : { scene: /^scenes\./.test(spec), hasDefault: !!(byKey[spec] || {}).default });
+    if (ref === null) return;
     if (m) {
       const i = Math.max(0, state.site.projects.findIndex(p => p.slug === slug));
       setPath(m[1] === 'cover' ? `projects.${i}.image` : `projects.${i}.case.${m[1]}`, ref || '');
@@ -1171,6 +1188,35 @@ const DATA = /*__DATA__*/null;
     const ok = await saveNow();
     toast(ok ? 'Saved. Uploads go live when you ask Claude to apply your editor changes.' : 'The image didn’t save. Edit anything to retry.');
     refreshCounts(); cvLoad(true);
+  }
+
+  // A set of images behind one spot on the canvas (the entry photos): pick a slot, replace it, come back.
+  async function editImageSet(keys) {
+    const root = document.getElementById('modal-root');
+    const cur = k => has(state.images, k) ? state.images[k] : (byKey[k] || {}).default || '';
+    const thumb = v => {
+      if (!v || v === 'none') return `<span>${v ? 'Removed' : 'Empty'}</span>`;
+      const local = !/^(https?:|data:|asset:|\/)/.test(v), src = local ? 'site/' + v : imgSrc(v);
+      return /\.(mp4|webm|mov)(\?|#|$)/i.test(v) || /^video\//.test(assetTypes[String(v).replace(/^asset:/, '')] || '') ? `<video src="${esc(src)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(src)}" alt="">`;
+    };
+    const f0 = byKey[keys[0]] || {};
+    for (;;) {
+      const key = await new Promise(resolve => {
+        root.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="ps"><div class="box">
+          <h2 id="ps">${esc(f0.section || 'Photos')}</h2>${f0.hint ? `<p class="hint" style="margin:0">${esc(f0.hint)}</p>` : ''}
+          <div class="pick set">${keys.map(k => `<button type="button" data-set="${esc(k)}"><div class="t">${thumb(cur(k))}</div><b>${esc((byKey[k] || {}).label || k)}</b></button>`).join('')}</div>
+          <div class="acts"><button class="btn small" type="button" id="ps-done">Done</button></div></div></div>`;
+        root.querySelector('.modal').onclick = e => { const b = e.target.closest('[data-set]'); if (b) resolve(b.dataset.set); else if (e.target.classList.contains('modal') || e.target.id === 'ps-done') resolve(null); };
+      });
+      if (!key) { root.innerHTML = ''; return; }
+      const f = byKey[key] || {};
+      const ref = await pickImage('Replace ' + (f.label || 'this image').toLowerCase(), { scene: true, hasDefault: !!f.default });
+      if (ref === null) continue;
+      if (ref === undefined) delete state.images[key]; else state.images[key] = ref;
+      const ok = await saveNow();
+      if (!ok) toast('The image didn’t save. Edit anything to retry.');
+      refreshCounts(); cvLoad(true);
+    }
   }
 
   /* Runs INSIDE the scene frame. */
