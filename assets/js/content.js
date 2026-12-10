@@ -1,4 +1,4 @@
-/* Content overrides — applied from the Site Editor on 2026-12-05.
+/* Content overrides — applied from the Site Editor on 2026-12-10.
    Replace this whole file with the one the editor exports.
    Empty = the site shows its built-in defaults. */
 window.CONTENT = {
@@ -73,7 +73,7 @@ window.CONTENT = {
           "statement": "Make ownership visible, and give brands and their customer shareholders a relationship worth building."
         },
         "disc": "",
-        "image": "",
+        "image": "assets/img/project-roundtable-image.mp4",
         "services": "Brand Identity, Positioning, Product Design, Consumer Experience, B2B Platform Design",
         "shape": "portrait",
         "slug": "roundtable",
@@ -424,6 +424,7 @@ window.CONTENT = {
     "home.testimonials.7": "Head of Product",
     "home.testimonials.8": "FLX Sports",
     "home.testimonials.9": "",
+    "portfolio.portfolio.1": "PORTFOLIO",
     "studio.experience.10": "Shape brands and products around a clear business direction.",
     "studio.experience.11": "Help founders establish the foundations for marketing, sales, and growth.",
     "studio.experience.12": "Align the work with the next milestone and the capabilities the team needs.",

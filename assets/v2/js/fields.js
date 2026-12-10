@@ -297,10 +297,10 @@ export const FIELDS = /*FIELDS*/[
 "scene": "Moments",
 "section": "Cylinder of moments",
 "key": "scenes.moment.m1",
-"label": "Moment 1",
-"default": "assets/v2/media/project-flx-sports-image-s.webp",
+"label": "Moment 1 · arda",
+"default": "",
 "type": "image",
-"hint": "Top to bottom down the cylinder. Remove one to drop it; videos play muted."
+"hint": "Top to bottom down the cylinder. Remove one to drop it; videos play muted. Empty slots are left out. For an arda photo. Empty until you add one."
 },
 {
 "scene": "Moments",
@@ -338,9 +338,10 @@ export const FIELDS = /*FIELDS*/[
 "scene": "Moments",
 "section": "Cylinder of moments",
 "key": "scenes.moment.m6",
-"label": "Moment 6",
-"default": "assets/v2/media/project-flx-sports-disc-s.webp",
-"type": "image"
+"label": "Moment 6 · arda",
+"default": "",
+"type": "image",
+"hint": "For an arda photo. Empty until you add one."
 },
 {
 "scene": "Moments",
@@ -378,9 +379,10 @@ export const FIELDS = /*FIELDS*/[
 "scene": "Moments",
 "section": "Cylinder of moments",
 "key": "scenes.moment.m11",
-"label": "Moment 11",
-"default": "assets/v2/media/project-flx-sports-gallery1-s.webp",
-"type": "image"
+"label": "Moment 11 · arda",
+"default": "",
+"type": "image",
+"hint": "For an arda photo. Empty until you add one."
 },
 {
 "scene": "Moments",
@@ -418,9 +420,10 @@ export const FIELDS = /*FIELDS*/[
 "scene": "Moments",
 "section": "Cylinder of moments",
 "key": "scenes.moment.m16",
-"label": "Moment 16",
-"default": "assets/v2/media/project-flx-sports-gallery2-s.webp",
-"type": "image"
+"label": "Moment 16 · arda",
+"default": "",
+"type": "image",
+"hint": "For an arda photo. Empty until you add one."
 },
 {
 "scene": "Moments",
@@ -458,9 +461,10 @@ export const FIELDS = /*FIELDS*/[
 "scene": "Moments",
 "section": "Cylinder of moments",
 "key": "scenes.moment.m21",
-"label": "Moment 21",
-"default": "assets/v2/media/project-flx-sports-gallery3-s.webp",
-"type": "image"
+"label": "Moment 21 · arda",
+"default": "",
+"type": "image",
+"hint": "For an arda photo. Empty until you add one."
 },
 {
 "scene": "Moments",
