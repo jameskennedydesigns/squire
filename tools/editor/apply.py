@@ -9,9 +9,13 @@
 For every "asset:<id>" the editor stored, the upload is resized for the web
 (longest side 1600px, JPEG quality 76 — PNG/GIF/SVG/WebP keep their format;
 MP4/MOV/M4V videos over 5 MB, and every MOV/M4V, are re-encoded to a muted
-H.264 MP4 under 5 MB by compress_video.swift) and saved under a readable name in assets/img/, and the
-reference is rewritten to that path. Fields reset to default (null) are
-dropped. Finally assets/js/content.js is rewritten.
+H.264 MP4 under 5 MB by compress_video.swift; an opaque WebM becomes an MP4 too
+when ffmpeg is installed, so Safari and iPhone play it) and saved under a
+readable name in assets/img/, and the reference is rewritten to that path.
+Each new photo or video also gets the scenes' web stills in assets/v2/media/
+(-s ≤560px, -l ≤1400px WebP; a video's is its first frame, used as its poster),
+listed in assets/v2/js/media.js. Fields reset to default (null) are dropped.
+Finally assets/js/content.js is rewritten.
 """
 import json, os, re, shutil, subprocess, sys, datetime
 
@@ -60,6 +64,23 @@ def compress_video(src, out):
         raise RuntimeError((r.stderr or r.stdout).strip()[-300:])
     return r.stdout.strip()
 
+def webm_has_alpha(src):
+    # a WebM may carry real transparency (VP8/VP9 alpha), which an MP4 can't keep
+    try:
+        probe = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name:stream_tags=alpha_mode',
+                                '-of', 'json', src], capture_output=True, text=True, check=True)
+        st = (json.loads(probe.stdout).get('streams') or [{}])[0]
+        if str((st.get('tags') or {}).get('alpha_mode', (st.get('tags') or {}).get('ALPHA_MODE', '0'))) != '1': return False
+        import tempfile
+        from PIL import Image
+        dec = 'libvpx-vp9' if st.get('codec_name') == 'vp9' else 'libvpx'
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(['ffmpeg', '-v', 'error', '-c:v', dec, '-i', src, '-vf', 'fps=2', '-frames:v', '6', '-pix_fmt', 'rgba',
+                            os.path.join(tmp, 'f%02d.png')], check=True, capture_output=True)
+            return any(Image.open(os.path.join(tmp, f)).getchannel('A').getextrema()[0] < 250 for f in os.listdir(tmp))
+    except Exception:
+        return True                 # can't tell: keep the WebM as it is
+
 def optimise(src, name):
     ext = os.path.splitext(src)[1].lower()
     os.makedirs(IMG_DIR, exist_ok=True)
@@ -72,6 +93,13 @@ def optimise(src, name):
             except Exception as e:
                 print(f'video  {name}: could not compress ({e}); using the original', file=sys.stderr)
         out = os.path.join(IMG_DIR, name + ext); shutil.copyfile(src, out); return out
+    if ext == '.webm' and shutil.which('ffmpeg') and shutil.which('ffprobe') and not webm_has_alpha(src):
+        out = os.path.join(IMG_DIR, name + '.mp4')
+        try:
+            print(f'video  {name}: WebM {os.path.getsize(src) / 1e6:.1f} MB -> MP4, ' + compress_video_ffmpeg(src, out))
+            return out
+        except Exception as e:
+            print(f'video  {name}: could not convert the WebM ({e}); using the original', file=sys.stderr)
     if ext == '.webm' and os.path.getsize(src) > VIDEO_MAX_MB * 1_000_000:
         print(f'video  {name}: WebM over {VIDEO_MAX_MB} MB can\'t be compressed here; upload an MP4 instead', file=sys.stderr)
     if ext in ('.webm', '.svg', '.gif'):
@@ -91,6 +119,40 @@ def optimise(src, name):
         except Exception:
             shutil.copyfile(src, out)   # neither available: copy as-is
     return out
+
+MEDIA_DIR = os.path.join(ROOT, 'assets', 'v2', 'media')
+MEDIA_JS = os.path.join(ROOT, 'assets', 'v2', 'js', 'media.js')
+
+def make_stills(path):
+    # the scenes show small cards and big blocks: give them light WebP copies (and videos a poster)
+    base, ext = os.path.splitext(os.path.basename(path)); ext = ext.lower()
+    if ext not in ('.jpg', '.jpeg', '.png', '.webp', '.mp4', '.webm', '.mov'): return None
+    try:
+        from PIL import Image
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            src = path
+            if ext in ('.mp4', '.webm', '.mov'):
+                src = os.path.join(tmp, 'frame.png')
+                subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', path, '-frames:v', '1', src], check=True, capture_output=True)
+            im = Image.open(src).convert('RGB')
+            os.makedirs(MEDIA_DIR, exist_ok=True)
+            for size, cap in (('l', 1400), ('s', 560)):
+                k = min(1, cap / max(im.size))
+                im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS).save(
+                    os.path.join(MEDIA_DIR, f'{base}-{size}.webp'), quality=72, method=6)
+                if size == 'l': large = [round(im.width * k), round(im.height * k)]
+        return base, large
+    except Exception as e:
+        print(f'stills {base}: skipped ({e})', file=sys.stderr)
+        return None
+
+def record_stills(entries):
+    text = open(MEDIA_JS, encoding='utf-8').read()
+    head, body = text.split('export const MEDIA=', 1)
+    media = json.loads(body.strip().rstrip(';'))
+    media.update(entries)
+    open(MEDIA_JS, 'w', encoding='utf-8').write(head + 'export const MEDIA=' + json.dumps(dict(sorted(media.items())), separators=(',', ':')) + ';\n')
 
 def main(doc_path, assets_dir):
     doc = json.load(open(doc_path, encoding='utf-8'))
@@ -131,8 +193,11 @@ def main(doc_path, assets_dir):
         '   Replace this whole file with the one the editor exports.\n'
         '   Empty = the site shows its built-in defaults. */\n'
         'window.CONTENT = ' + json.dumps(content, ensure_ascii=False, indent=2) + ';\n')
+    stills = dict(filter(None, (make_stills(os.path.join(ROOT, path)) for path in done.values())))
+    if stills: record_stills(stills)
     for aid, path in done.items():
         print(f'image  {path}  ({os.path.getsize(os.path.join(ROOT, path)) // 1024} KB, from asset {aid})')
+    for base in stills: print(f'stills assets/v2/media/{base}-s.webp, -l.webp')
     for name, aid in missing:
         print(f'MISSING upload for {name}: asset {aid} not found in {assets_dir}')
     print('wrote', os.path.relpath(out, ROOT))

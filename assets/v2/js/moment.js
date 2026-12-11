@@ -18,6 +18,20 @@ export function createMoment(scene) {
   const insert = headline.querySelector('em');
 
   let items = [], prepared = null;
+  // Video moments: muted, looping and inline so browsers let them play on their own; they run
+  // while the scene is showing (unless the visitor asked for reduced motion) and pause otherwise.
+  const stillVideos = matchMedia('(prefers-reduced-motion: reduce)');
+  const makeVideo = (src, poster) => {
+    const v = document.createElement('video');
+    v.muted = v.defaultMuted = v.loop = v.playsInline = true;
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
+    if (poster) v.poster = poster;
+    v.preload = 'auto'; v.src = src;
+    return v;
+  };
+  const playVideo = v => { if (stillVideos.matches || document.hidden) { v.pause(); return; } v.play().catch(() => {}); };
+  const videos = () => items.map(i => i.img).filter(v => v && v.tagName === 'VIDEO');
+  const playVideos = () => videos().forEach(v => (active ? playVideo(v) : v.pause()));
   let active = false, paused = reduced(), frame = 0, last = 0, run = 0;
   let angle = 0, yaw = 0, targetYaw = 0, tilt = 0, targetTilt = 0, pan = 0, targetPan = 0, velocity = 0;
   let flight = 0, dragging = false, pointer = null, px = 0, py = 0;
@@ -27,24 +41,30 @@ export function createMoment(scene) {
   const sync = () => { if (canContinue()) formed = true; next.disabled = !formed; };
 
   function prepare(fresh = false) {
-    if (fresh) { deck.replaceChildren(); prepared = null; items = []; }
+    if (fresh) { videos().forEach(v => { v.pause(); v.removeAttribute('src'); v.load(); }); deck.replaceChildren(); prepared = null; items = []; }
     if (prepared) return prepared;
     items = MOMENTS.map((asset, index) => {
       const card = document.createElement('div');
       card.className = 'tornado-card';
       card.dataset.cvImg = asset.key;
-      let img, ready;
-      if (asset.video) {
-        img = document.createElement('video');
-        img.muted = img.loop = img.playsInline = img.autoplay = true; img.preload = 'auto'; img.src = asset.src;
-        ready = new Promise(r => { img.addEventListener('loadeddata', r, { once: true }); img.addEventListener('error', r, { once: true }); });
-      } else {
-        img = new Image(); img.alt = ''; img.decoding = 'async'; img.src = asset.src;
-        ready = img.decode();
+      const item = { card, index, scatter: Math.random() - .5, spin: (Math.random() - .5) * 110 };
+      const asVideo = () => {
+        const v = makeVideo(asset.src, asset.poster);
+        v.addEventListener('error', () => (card.style.visibility = 'hidden'), { once: true });
+        item.img?.replaceWith(v); if (!item.img) card.append(v);
+        item.img = v;
+        if (active) playVideo(v);
+        return new Promise(r => { v.addEventListener('loadeddata', r, { once: true }); v.addEventListener('error', r, { once: true }); });
+      };
+      if (asset.video) item.ready = asVideo();
+      else {
+        const img = new Image(); img.alt = ''; img.decoding = 'async'; img.src = asset.src;
+        item.img = img; card.append(img);
+        // a file that isn't a picture may be a video with no extension in its address (an editor upload)
+        item.ready = img.decode().catch(() => asVideo());
       }
-      img.addEventListener('error', () => (card.style.visibility = 'hidden'));
-      card.append(img); deck.append(card);
-      return { card, img, ready, index, scatter: Math.random() - .5, spin: (Math.random() - .5) * 110 };
+      deck.append(card);
+      return item;
     });
     prepared = Promise.allSettled([...items.map(i => i.ready), document.fonts.load('500 25px "Inter Display"')]);
     layout();
@@ -189,6 +209,7 @@ export function createMoment(scene) {
     await Promise.race([prepare(true), new Promise(r => setTimeout(r, 2000))]);
     if (!active || current !== run) return;
     scene.classList.add('moment-active');
+    playVideos();
     flight = reduced() ? 3600 : 0;
     last = performance.now(); layout();
     frame = requestAnimationFrame(tick);
@@ -198,6 +219,7 @@ export function createMoment(scene) {
     active = false; formed = headlineDone = false; next.disabled = true; run++; revealRun++; hovered = false;
     dragging = false; velocity = 0; flight = 0; yaw = targetYaw = tilt = targetTilt = pan = targetPan = 0;
     cancelAnimationFrame(frame); cancelAnimationFrame(revealFrame);
+    videos().forEach(v => v.pause());
     items.forEach(({ card }) => card.getAnimations().forEach(a => a.cancel()));
     scene.classList.remove('moment-active', 'moment-leaving', 'text-ready', 'for-ready', 'explored', 'dragging');
     pixels.getContext('2d')?.clearRect(0, 0, pixels.width, pixels.height);
@@ -214,16 +236,18 @@ export function createMoment(scene) {
         { transform: `${from} translate3d(${scatter * 1800}px,${-h * 3}px,0) rotateZ(${spin * 3}deg)`, opacity: 0 }
       ], { duration: reduced() ? 180 : 1500, delay: reduced() ? 0 : index * 22, easing: 'cubic-bezier(.55,0,.8,.4)', fill: 'forwards' }).finished.catch(() => {});
     }));
+    if (!active) videos().forEach(v => v.pause());
   }
   function resume() {
     reset(); prepare(true);
     active = true; formed = headlineDone = true; flight = 3600;
     measureInsert();
     scene.classList.add('moment-active', 'text-ready', 'for-ready');
-    layout(); sync(); wake();
+    layout(); sync(); wake(); playVideos();
   }
   function setPaused(v) { paused = v; wake(); }
-  document.addEventListener('visibilitychange', () => wake());
+  document.addEventListener('visibilitychange', () => { wake(); playVideos(); });
+  stillVideos.addEventListener?.('change', playVideos);
   addEventListener('resize', () => { if (active) layout(); });
   return { prepare, start, reset, leave, resume, setPaused, canContinue };
 }

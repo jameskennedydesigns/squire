@@ -451,7 +451,7 @@ const DATA = /*__DATA__*/null;
     const use = n => (window.claude && window.claude.use) ? window.claude.use(n).catch(e => { report('use-failed', { cap: n, error: errInfo(e) }); return null; }) : Promise.resolve(null);
     [db, assets, downloads] = await Promise.all([use('db'), use('assets'), use('downloads')]);
     if (!db) report('no-db', { hasClaude: !!window.claude });
-    if (assets) assets.list().then(r => (r.assets || []).forEach(a => { assetTypes[a.id] = a.contentType; })).catch(() => {});
+    if (assets) typesListed = assets.list().then(r => (r.assets || []).forEach(a => { assetTypes[a.id] = a.contentType; })).catch(() => {});
     if (db) {
       const timer = setTimeout(() => setStatus('error', 'Still connecting…'), 10000);
       let snap = null;
@@ -888,6 +888,20 @@ const DATA = /*__DATA__*/null;
      faster, and well under the 20 MB limit), then the file is stored and its
      link is saved to the database straight away, not on the usual delay.   */
   const assetTypes = {};
+  let typesListed = Promise.resolve();
+  // The canvas must know which uploads are videos (a video handed over as a photo fails to load and
+  // drops out). Wait for the uploads listing, then ask the store about any upload still unknown.
+  async function knowTypes(value) {
+    const ids = new Set();
+    const walk = v => { if (typeof v === 'string') { if (v.startsWith('asset:')) ids.add(v.slice(6)); } else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
+    walk(value);
+    await within(4000, typesListed).catch(() => {});
+    await Promise.all([...ids].filter(id => !assetTypes[id]).map(async id => {
+      const stop = new AbortController();
+      try { const r = await within(4000, fetch('/_blob/' + id, { signal: stop.signal })); const t = r.ok && r.headers.get('content-type'); if (t) assetTypes[id] = t.split(';')[0].trim(); }
+      catch (e) {} finally { stop.abort(); }
+    }));
+  }
   async function prepareFile(file) {
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
     try {
@@ -1206,6 +1220,7 @@ const DATA = /*__DATA__*/null;
     try { html = await (await fetch(siteBase + 'scenes.html', { cache: 'no-store' })).text(); }
     catch (e) { load.textContent = 'Couldn’t load the site.'; return; }
     const map = await appliedMap();
+    await knowTypes({ site: state.site, images: state.images });
     const swap = v => Array.isArray(v) ? v.map(swap) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x)]))
       : typeof v === 'string' && v.startsWith('asset:') && map[v.slice(6)] ? map[v.slice(6)] : v;
     const content = deepUrls(swap({ site: state.site, text: state.text, links: state.links, images: state.images }));

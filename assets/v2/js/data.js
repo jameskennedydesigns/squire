@@ -111,7 +111,7 @@ export const ENTRY = {
 // The cylinder of moments, top to bottom. An emptied or removed slot drops out.
 export const MOMENTS = Array.from({ length: 34 }, (_, i) => {
   const key = `scenes.moment.m${i + 1}`, src = image(key);
-  return src ? { key, src: isVideo(src) ? src : still(src, 's') || src, video: isVideo(src) } : null;
+  return src ? { key, src: isVideo(src) ? src : still(src, 's') || src, video: isVideo(src), poster: isVideo(src) ? still(src, 's') : '' } : null;
 }).filter(Boolean);
 
 export const MOMENT = { top: t('scenes.moment.top'), insert: t('scenes.moment.insert'), bottom: t('scenes.moment.bottom'), hint: t('scenes.moment.hint') };

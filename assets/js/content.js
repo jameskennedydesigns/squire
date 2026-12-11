@@ -1,4 +1,4 @@
-/* Content overrides — applied from the Site Editor on 2026-12-10.
+/* Content overrides — applied from the Site Editor on 2026-12-11.
    Replace this whole file with the one the editor exports.
    Empty = the site shows its built-in defaults. */
 window.CONTENT = {
@@ -483,6 +483,8 @@ window.CONTENT = {
     "home.testimonials.img3": "",
     "home.testimonials.img4": "",
     "home.testimonials.img5": "",
-    "home.testimonials.img6": ""
+    "home.testimonials.img6": "",
+    "scenes.moment.m13": "assets/img/scenes-moment-m13.mp4",
+    "scenes.moment.m17": "assets/img/scenes-moment-m17.png"
   }
 };
