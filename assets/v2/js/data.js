@@ -25,6 +25,12 @@ export function stillSize(src) {
   return base && MEDIA[base] ? MEDIA[base] : [1400, 1050];
 }
 export { isVideo };
+export const isGif = src => /\.gif([?#]|$)/i.test(src || '');
+// a video's or GIF's card-sized looping clip (assets/v2/media/<name>-m.mp4), when one was made
+export function clipOf(src) {
+  const base = baseOf(src);
+  return base && MEDIA[base] && MEDIA[base][2] ? `assets/v2/media/${base}-m.mp4` : '';
+}
 
 export const NAME = S.name || 'James Kennedy';
 export const BRAND = S.brand || 'SQUIRE';
@@ -114,7 +120,7 @@ export const MOMENTS = Array.from({ length: 34 }, (_, i) => {
   const key = `scenes.moment.m${i + 1}`, src = image(key);
   if (!src) return null;
   // videos and GIFs move: a card-sized looping clip when there is one, else the file itself
-  const base = baseOf(src), clip = base && MEDIA[base] && MEDIA[base][2] ? `assets/v2/media/${base}-m.mp4` : '';
+  const clip = clipOf(src);
   if (clip) return { key, src: clip, video: true, poster: still(src, 's') };
   if (isVideo(src)) return { key, src, video: true, poster: still(src, 's') };
   return { key, src: /\.gif([?#]|$)/i.test(src) ? src : still(src, 's') || src, video: false, poster: '' };

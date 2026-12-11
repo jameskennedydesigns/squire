@@ -1,7 +1,7 @@
 // Projects: an endless grid of project tiles bent through a barrel lens.
 // Drag or scroll to pan; the area under the cursor bulges; tiles fly in from
 // (and out to) the edges. Selecting a tile pixelates the grid and zooms into it.
-import { PROJECTS, still } from './data.js';
+import { PROJECTS, still, isVideo, isGif, clipOf } from './data.js';
 import { clamp, frameLoop, pixelCard, reducedMotion } from './effects.js';
 
 const mod = (v, n) => ((v % n) + n) % n;
@@ -26,8 +26,12 @@ function tileTemplate(p) {
   a.className = 'project-card';
   a.href = `/projects/${p.slug}/`;
   a.dataset.project = p.slug;
+  // a video cover plays in its tile (the same file the project page opens with); a GIF plays as its light clip
+  const motion = isVideo(p.cover) ? p.cover : isGif(p.cover) ? clipOf(p.cover) : '';
   const cover = still(p.cover, 'l');
-  a.innerHTML = (cover ? `<img alt="" data-src="${cover}" draggable="false">` : `<span class="tile-type" aria-hidden="true">${esc(p.title)}</span>`)
+  const media = motion ? `<video data-src="${esc(motion)}" ${cover ? `data-poster="${esc(cover)}"` : ''} muted loop playsinline preload="none" aria-hidden="true"></video>`
+    : cover ? `<img alt="" data-src="${esc(cover)}" draggable="false">` : '';
+  a.innerHTML = (media || `<span class="tile-type" aria-hidden="true">${esc(p.title)}</span>`)
     + `<div class="project-caption"><h3>${esc(p.title)}</h3><p class="project-services">${p.services.slice(0, 3).map(esc).join('<br>')}</p></div>`;
   return a;
 }
@@ -60,7 +64,7 @@ export function createDome(onProject) {
       const card = templates[cellFor(column, line, templates.length)].cloneNode(true);
       card.classList.add('dome-tile'); card.tabIndex = -1;
       card.setAttribute('aria-label', `View ${card.querySelector('h3').textContent}`);
-      const image = card.querySelector('img');
+      const image = card.querySelector('img,video');
       if (image) image.style.opacity = '0';
       frag.append(card);
       pool.push({ card, image, column, line, visible: null, loading: false });
@@ -70,10 +74,30 @@ export function createDome(onProject) {
   function load(tile, priority) {
     if (tile.loading || !tile.image) return;
     tile.loading = true;
-    tile.image.fetchPriority = priority ? 'high' : 'low';
-    tile.image.src = tile.image.dataset.src;
-    tile.image.decode().catch(() => {}).then(() => (tile.image.style.opacity = '1'));
+    const media = tile.image;
+    if (media.tagName === 'VIDEO') {
+      media.muted = media.defaultMuted = media.loop = media.playsInline = true;
+      if (media.dataset.poster) media.poster = media.dataset.poster;
+      media.preload = 'auto'; media.src = media.dataset.src;
+      const shown = () => (media.style.opacity = '1');
+      if (media.poster) shown(); else media.addEventListener('loadeddata', shown, { once: true });
+      media.addEventListener('error', shown, { once: true });
+      playTile(tile);
+      return;
+    }
+    media.fetchPriority = priority ? 'high' : 'low';
+    media.src = media.dataset.src;
+    media.decode().catch(() => {}).then(() => (media.style.opacity = '1'));
   }
+  // video tiles play while they're on screen and the gallery is open (not for reduced motion)
+  const stillVideos = matchMedia('(prefers-reduced-motion: reduce)');
+  function playTile(tile) {
+    const v = tile.image;
+    if (!v || v.tagName !== 'VIDEO' || !tile.loading) return;
+    if (active && tile.visible && !document.hidden && !stillVideos.matches) v.play().catch(() => {});
+    else v.pause();
+  }
+  const playTiles = () => pool.forEach(playTile);
   function measure() {
     const b = root.getBoundingClientRect(); left = b.left; top = b.top;
     width = root.clientWidth; height = root.clientHeight;
@@ -102,11 +126,13 @@ export function createDome(onProject) {
       const visible = Math.abs(px) < width / 2 + stepX && Math.abs(py) < height / 2 + stepY;
       if (tile.visible !== visible) {
         tile.visible = visible;
+        if (!visible) playTile(tile);
         tile.card.style.visibility = visible ? 'visible' : 'hidden';
         tile.card.setAttribute('aria-hidden', String(!visible));
         tile.card.tabIndex = visible ? 0 : -1;
       }
       if (!visible) return;
+      if (tile.loading && tile.image.tagName === 'VIDEO' && tile.image.paused && active) playTile(tile);
       load(tile, Math.abs(px) < width / 2 && Math.abs(py) < height / 2);
       const q = [warp(px - stepX / 2, py - stepY / 2), warp(px + stepX / 2, py - stepY / 2), warp(px - stepX / 2, py + stepY / 2), warp(px + stepX / 2, py + stepY / 2)];
       tile.card.style.transform = quad([inset(q[0], q[1], q[2]), inset(q[1], q[0], q[3]), inset(q[2], q[0], q[3]), inset(q[3], q[1], q[2])], cardW, cardH);
@@ -190,7 +216,7 @@ export function createDome(onProject) {
     cancelArrivals();
     surface.style.opacity = '';
     active = true; root.inert = true; root.setAttribute('aria-hidden', 'false'); root.classList.add('projects-active');
-    measure(); paint(); wake();
+    measure(); paint(); wake(); playTiles();
     const run = arrivalRun;
     arrivals = reduced() ? [surface.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 })]
       : pool.filter(t => t.visible).map(({ card }) => {
@@ -211,6 +237,7 @@ export function createDome(onProject) {
     if (pointer !== null && surface.hasPointerCapture(pointer)) surface.releasePointerCapture(pointer);
     pointer = null; vx = vy = 0;
     root.inert = true; root.setAttribute('aria-hidden', 'true'); root.classList.remove('projects-active', 'dome-dragging');
+    playTiles();
   }
   async function leave() {
     active = false; loop.stop(); root.inert = true; cancelArrivals();
@@ -249,6 +276,7 @@ export function createDome(onProject) {
   }
   function reset() { stop(); x = y = tx = ty = cx = cy = ctx = cty = lens = lensTarget = 0; }
   addEventListener('resize', () => { if (active) { measure(); paint(); } });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) loop.stop(); else wake(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) loop.stop(); else wake(); playTiles(); });
+  stillVideos.addEventListener?.('change', playTiles);
   return { start, stop, reset, leave, openProject, setPaused(v) { paused = v; if (v) vx = vy = 0; wake(); } };
 }

@@ -161,7 +161,7 @@ a{color:inherit}
 .dome-surface{position:absolute;inset:0;touch-action:none;cursor:grab;user-select:none}
 .dome-dragging .dome-surface{cursor:grabbing}
 .dome-tile{position:absolute;left:50%;top:50%;transform-origin:0 0;width:var(--project-width);height:var(--project-height);border-radius:calc(16.554px * var(--project-scale));overflow:hidden;backface-visibility:hidden;background:#232323;will-change:transform;color:inherit;text-decoration:none;cursor:pointer}
-.dome-tile>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;transition:opacity 300ms ease}
+.dome-tile>img,.dome-tile>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;transition:opacity 300ms ease}
 .dome-tile::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,rgba(0,0,0,0) 40%,rgba(0,0,0,.62))}
 .dome-tile:focus-visible{outline:3px solid var(--yellow);outline-offset:-4px}
 .dome-tile .tile-type{position:absolute;inset:0;display:grid;place-items:center;font:500 calc(40px * var(--project-scale))/1 var(--sans);letter-spacing:-.05em;text-transform:uppercase;color:#4a4a4a;background:radial-gradient(circle at 30% 20%,#2d2d2d,#151515)}
