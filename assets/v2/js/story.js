@@ -2,6 +2,7 @@
 // tall runway with one pinned composition (progress is measured in screens).
 import { STORY, TESTIMONIALS, still } from './data.js';
 import { clamp, smooth as ease, pixelReveal, wrapWords, pixelCard, flyAway, scatterAway, reducedMotion } from './effects.js';
+import { mediaTag, watchMotion } from './motion.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -83,10 +84,11 @@ export function createStory(onSection = () => {}) {
       return `<article class="testimonial text-testimonial"><div class="testimonial-copy"><h3 data-cv="${q}.head">${esc(t.head)}</h3><blockquote data-cv="${q}.body">${esc(t.body)}</blockquote></div><div class="person"><span class="person-face" data-cv-img="${q}.face">${t.face ? `<img src="${esc(t.face)}" alt="" width="45" height="45">` : ''}</span><p data-cv="${t.nameKey},${t.roleKey}">${esc(t.name)}<span>${esc(t.role)}</span></p></div><p class="testimonial-tags" data-cv="${q}.tags">${t.tags.map(esc).join('<br>')}</p></article>`;
     }
     const p = t.project;
-    return `<article class="testimonial media-testimonial" data-cv-p="${p.slug}"><img src="${still(p.cover, 'l')}" alt="" data-cv-img="@pimg:cover"><p class="media-stat" data-cv="@case:stat${t.stat.n}Value,@case:stat${t.stat.n}Label"><strong>${esc(t.stat.value)}</strong><span>${esc(t.stat.label)}</span></p><a class="person" href="/projects/${p.slug}/" data-project-link="${p.slug}">${still(p.disc, 's') ? `<img src="${still(p.disc, 's')}" alt="" width="45" height="45">` : ''}<p>${esc(p.title)}<span data-cv="scenes.stories.cta">${esc(t.cta)}</span></p></a></article>`;
+    return `<article class="testimonial media-testimonial" data-cv-p="${p.slug}">${mediaTag(p.cover, { lazy: false, attrs: 'data-cv-img="@pimg:cover"' })}<p class="media-stat" data-cv="@case:stat${t.stat.n}Value,@case:stat${t.stat.n}Label"><strong>${esc(t.stat.value)}</strong><span>${esc(t.stat.label)}</span></p><a class="person" href="/projects/${p.slug}/" data-project-link="${p.slug}">${still(p.disc, 's') ? `<img src="${still(p.disc, 's')}" alt="" width="45" height="45">` : ''}<p>${esc(p.title)}<span data-cv="scenes.stories.cta">${esc(t.cta)}</span></p></a></article>`;
   }).join('');
   const cards = [...track.children], cardPixels = cards.slice(0, 4).map(pixelCard);
-  const media = [...track.querySelectorAll('.media-testimonial>img')];
+  watchMotion(track);
+  const media = [...track.querySelectorAll('.media-testimonial>img,.media-testimonial>video')];
   [copy, title, ...root.querySelectorAll('.testimonial-copy')].forEach(wrapWords);
 
   // insert word width, for the fold-in

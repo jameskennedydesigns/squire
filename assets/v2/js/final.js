@@ -2,6 +2,7 @@
 // badge rises behind the strip, and the cards slide in from the right.
 import { FINAL, BRAND, NAME, EMAIL, LOCATION, SINCE, SOCIALS } from './data.js';
 import { pixelReveal, wrapWords, pixelCard, reducedMotion } from './effects.js';
+import { mediaTag, watchMotion } from './motion.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -31,12 +32,13 @@ export function createFinal() {
   address.innerHTML = `<strong>${esc(BRAND)}</strong><br>${esc(NAME)}<br>${esc(LOCATION)}<br>${EMAIL ? `<a href="mailto:${esc(EMAIL)}">${esc(EMAIL)}</a>` : ''}${linkedin ? `<br><a href="${esc(linkedin.href)}" target="_blank" rel="noopener">${esc(linkedin.label)}</a>` : ''}`;
   const copyright = root.querySelector('.final-copyright'); copyright.dataset.cv = '@site:since'; copyright.textContent = `© ${SINCE}–${new Date().getFullYear()} ${BRAND}`;
   track.innerHTML = FINAL.team.map(t => {
-    if (t.project) return `<a class="team-card" href="/projects/${t.project.slug}/" data-project-link="${t.project.slug}"><img data-src="${esc(t.src)}" alt="" width="282" height="361"><p class="team-label">${esc(t.project.title)}<span>${esc(t.project.year)}</span></p></a>`;
+    if (t.project) return `<a class="team-card" href="/projects/${t.project.slug}/" data-project-link="${t.project.slug}">${mediaTag(t.src, { attrs: 'width="282" height="361"' })}<p class="team-label">${esc(t.project.title)}<span>${esc(t.project.year)}</span></p></a>`;
     const label = t.label ? `<p class="team-label" data-cv="scenes.studio.card2">${esc(t.label[0] || '')}${t.label.slice(1).map(l => `<span>${esc(l)}</span>`).join('')}</p>`
       : `<p class="team-label" data-cv="@site:name,@site:role,@site:email">${esc(t.name)}<span>${esc(t.role || '')}</span>${t.email ? `<a href="mailto:${esc(t.email)}">${esc(t.email)}</a>` : ''}</p>`;
-    return `<article class="team-card" data-cv-img="${t.img}">${t.src ? `<img data-src="${esc(t.src)}" alt="${esc(t.name || '')}" width="282" height="361">` : ''}${label}</article>`;
+    return `<article class="team-card" data-cv-img="${t.img}">${mediaTag(t.src, { alt: t.name || '', attrs: 'width="282" height="361"' })}${label}</article>`;
   }).join('');
   [copy, title].forEach(wrapWords);
+  watchMotion(track);
   const cards = [...track.children], pixels = cards.map(pixelCard);
 
   // drag to scroll the strip; a drag never counts as a click

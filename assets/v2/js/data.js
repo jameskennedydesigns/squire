@@ -86,7 +86,8 @@ export const PROJECTS = (S.projects || []).slice(0, 6).map((p, index) => {
 });
 
 // The two portraits (Studio team strip).
-export const PORTRAITS = [1, 2].map(i => { const src = image(`home.about-single-person.img${i}`); return still(src, 'l') || src; });
+// the original files: the closing cards show stills, or play a video's or GIF's clip
+export const PORTRAITS = [1, 2].map(i => image(`home.about-single-person.img${i}`));
 
 // Opening: notifications arriving over the reel.
 export const MESSAGES = [1, 2, 3, 4].map(i => ({ sender: t(`scenes.opening.n${i}.sender`), text: t(`scenes.opening.n${i}.text`), face: still(image(`scenes.opening.n${i}.face`), 's') || image(`scenes.opening.n${i}.face`), n: i }))
@@ -99,7 +100,8 @@ export const OPENING = {
   shots: SHOT_KEYS.map(key => {
     const src = image(key); if (!src) return null;
     const video = isVideo(src);
-    return { key, video, src: video ? src : still(src, 'l') || src, poster: video && /reel-shot\d+\.mp4$/.test(src) ? src.replace(/\.mp4$/, '.webp') : '' };
+    // a GIF stays a GIF so it moves; other images use their large still
+    return { key, video, src: video || isGif(src) ? src : still(src, 'l') || src, poster: !video ? '' : /reel-shot\d+\.mp4$/.test(src) ? src.replace(/\.mp4$/, '.webp') : still(src, 'l') };
   }).filter(Boolean)
 };
 
@@ -166,7 +168,7 @@ export const FINAL = {
   team: [
     { src: PORTRAITS[0], name: NAME, role: ROLE, email: EMAIL, img: 'home.about-single-person.img1' },
     { src: PORTRAITS[1], label: lines('scenes.studio.card2'), img: 'home.about-single-person.img2' },
-    ...PROJECTS.filter(p => still(p.cover, 'l')).map(p => ({ src: still(p.cover, 'l'), project: p }))
+    ...PROJECTS.filter(p => p.cover).map(p => ({ src: p.cover, project: p }))
   ]
 };
 
