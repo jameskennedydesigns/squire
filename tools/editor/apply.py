@@ -123,16 +123,28 @@ def optimise(src, name):
 MEDIA_DIR = os.path.join(ROOT, 'assets', 'v2', 'media')
 MEDIA_JS = os.path.join(ROOT, 'assets', 'v2', 'js', 'media.js')
 
+MOTION_SIDE = 560           # the moments' cards are ~200px wide: their clips stay small
+
+def make_motion(path, base):
+    # a short, light, looping MP4 of a video or GIF for the moments' cards
+    out = os.path.join(MEDIA_DIR, f'{base}-m.mp4')
+    scale = f"scale='if(gt(iw,ih),min({MOTION_SIDE},iw),-2)':'if(gt(iw,ih),-2,min({MOTION_SIDE},ih))',scale=trunc(iw/2)*2:trunc(ih/2)*2"
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', path, '-t', '12', '-an', '-vf', scale + ",fps='min(30,source_fps)'",
+                    '-c:v', 'libx264', '-preset', 'slow', '-crf', '28', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out],
+                   check=True, capture_output=True)
+    return out
+
 def make_stills(path):
-    # the scenes show small cards and big blocks: give them light WebP copies (and videos a poster)
+    # the scenes show small cards and big blocks: give them light WebP copies (and videos a poster);
+    # videos and GIFs also get a card-sized clip for the moments
     base, ext = os.path.splitext(os.path.basename(path)); ext = ext.lower()
-    if ext not in ('.jpg', '.jpeg', '.png', '.webp', '.mp4', '.webm', '.mov'): return None
+    if ext not in ('.jpg', '.jpeg', '.png', '.webp', '.gif', '.mp4', '.webm', '.mov'): return None
     try:
         from PIL import Image
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             src = path
-            if ext in ('.mp4', '.webm', '.mov'):
+            if ext in ('.mp4', '.webm', '.mov', '.gif'):
                 src = os.path.join(tmp, 'frame.png')
                 subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', path, '-frames:v', '1', src], check=True, capture_output=True)
             im = Image.open(src).convert('RGB')
@@ -142,12 +154,17 @@ def make_stills(path):
                 im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS).save(
                     os.path.join(MEDIA_DIR, f'{base}-{size}.webp'), quality=72, method=6)
                 if size == 'l': large = [round(im.width * k), round(im.height * k)]
-        return base, large
+        moving = False
+        if ext in ('.mp4', '.webm', '.mov', '.gif') and shutil.which('ffmpeg'):
+            try: make_motion(path, base); moving = True
+            except Exception as e: print(f'motion {base}: skipped ({e})', file=sys.stderr)
+        return base, large + [1] if moving else large
     except Exception as e:
         print(f'stills {base}: skipped ({e})', file=sys.stderr)
         return None
 
 def record_stills(entries):
+    # media.js: base -> [w, h] of the large still, plus a trailing 1 when a moments clip (-m.mp4) exists
     text = open(MEDIA_JS, encoding='utf-8').read()
     head, body = text.split('export const MEDIA=', 1)
     media = json.loads(body.strip().rstrip(';'))

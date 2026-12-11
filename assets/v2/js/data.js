@@ -10,7 +10,8 @@ const TEXT = C.text || {}, IMAGES = C.images || {};
 const FIELD = Object.fromEntries(FIELDS.map(f => [f.key, f]));
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
-const baseOf = src => (String(src || '').match(/assets\/img\/([^/?#]+)\.[a-z0-9]+$/i) || [])[1];
+// the media's name: an original in assets/img/, or one of its web stills in assets/v2/media/
+const baseOf = src => (String(src || '').match(/assets\/img\/([^/?#]+)\.[a-z0-9]+$/i) || String(src || '').match(/assets\/v2\/media\/([^/?#]+)-[sl]\.webp$/i) || [])[1];
 const isVideo = src => /\.(mp4|webm|mov)(\?|#|$)/i.test(src || '');
 
 // A still for any project media: the optimized webp when one exists, else the original image.
@@ -111,7 +112,12 @@ export const ENTRY = {
 // The cylinder of moments, top to bottom. An emptied or removed slot drops out.
 export const MOMENTS = Array.from({ length: 34 }, (_, i) => {
   const key = `scenes.moment.m${i + 1}`, src = image(key);
-  return src ? { key, src: isVideo(src) ? src : still(src, 's') || src, video: isVideo(src), poster: isVideo(src) ? still(src, 's') : '' } : null;
+  if (!src) return null;
+  // videos and GIFs move: a card-sized looping clip when there is one, else the file itself
+  const base = baseOf(src), clip = base && MEDIA[base] && MEDIA[base][2] ? `assets/v2/media/${base}-m.mp4` : '';
+  if (clip) return { key, src: clip, video: true, poster: still(src, 's') };
+  if (isVideo(src)) return { key, src, video: true, poster: still(src, 's') };
+  return { key, src: /\.gif([?#]|$)/i.test(src) ? src : still(src, 's') || src, video: false, poster: '' };
 }).filter(Boolean);
 
 export const MOMENT = { top: t('scenes.moment.top'), insert: t('scenes.moment.insert'), bottom: t('scenes.moment.bottom'), hint: t('scenes.moment.hint') };

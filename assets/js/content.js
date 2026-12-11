@@ -484,7 +484,13 @@ window.CONTENT = {
     "home.testimonials.img4": "",
     "home.testimonials.img5": "",
     "home.testimonials.img6": "",
+    "scenes.moment.m12": "assets/img/scenes-moment-m12.mp4",
     "scenes.moment.m13": "assets/img/scenes-moment-m13.mp4",
-    "scenes.moment.m17": "assets/img/scenes-moment-m17.png"
+    "scenes.moment.m17": "assets/img/scenes-moment-m17.png",
+    "scenes.moment.m19": "assets/img/project-pedul-gallery1.gif",
+    "scenes.moment.m20": "assets/img/scenes-moment-m20.jpg",
+    "scenes.moment.m5": "assets/img/scenes-moment-m5.mp4",
+    "scenes.moment.m7": "assets/img/scenes-moment-m7.png",
+    "scenes.moment.m8": "assets/img/project-pedul-gallery8.png"
   }
 };
