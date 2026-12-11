@@ -40,10 +40,21 @@ export function createReel(host, shots) {
     } else timer = setTimeout(advance, IMAGE_MS);
   }
   function advance() { if (playing) show(index + 1); }
-  slides.forEach(s => {
+  const broken = s => { s.el.classList.add('broken'); if (playing && slides[index] === s) advance(); };
+  const wire = s => {
     if (s.shot.video) s.el.addEventListener('ended', advance);
-    s.el.addEventListener('error', () => { s.el.classList.add('broken'); if (playing && slides[index] === s) advance(); });
-  });
+    s.el.addEventListener('error', () => {
+      if (s.shot.video) return broken(s);
+      // an upload that isn't a picture (no file extension in the editor): try it as a video
+      const v = document.createElement('video');
+      v.muted = v.playsInline = true; v.preload = 'auto'; v.src = s.el.src;
+      v.className = s.el.className; v.dataset.shot = s.el.dataset.shot;
+      s.el.replaceWith(v); s.el = v; s.shot = { ...s.shot, video: true };
+      wire(s);
+      if (playing && slides[index] === s) run();
+    }, { once: true });
+  };
+  slides.forEach(wire);
   if (slides.length) slides[0].el.classList.add('on');
 
   return {

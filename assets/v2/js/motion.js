@@ -38,4 +38,28 @@ new MutationObserver(syncAll).observe(document.documentElement, { attributes: tr
 document.addEventListener('visibilitychange', syncAll);
 reduced.addEventListener?.('change', syncAll);
 
-export function watchMotion(root) { root.querySelectorAll('video[data-motion]').forEach(v => { v.muted = true; io.observe(v); }); }
+// An <img> whose file turns out not to be a picture becomes a muted looping <video>: a Site Editor
+// upload has no file extension in its address, so a video can arrive in an image slot.
+export function videoFromImg(img) {
+  const v = document.createElement('video');
+  v.muted = v.defaultMuted = v.loop = v.playsInline = true;
+  ['muted', 'loop', 'playsinline'].forEach(a => v.setAttribute(a, ''));
+  for (const a of [...img.attributes]) if (!['src', 'data-src', 'alt', 'decoding', 'loading', 'fetchpriority', 'srcset', 'width', 'height'].includes(a.name)) v.setAttribute(a.name, a.value);
+  v.dataset.src = img.dataset.src || img.getAttribute('src') || '';
+  v.dataset.fromImg = '';
+  img.replaceWith(v);
+  return v;
+}
+// <img> elements under root that fail to load as pictures are retried as videos
+export function retryAsVideo(root, then) {
+  root.addEventListener('error', e => {
+    const img = e.target;
+    if (img.tagName !== 'IMG' || !(img.getAttribute('src') || '').trim()) return;
+    then(videoFromImg(img));
+  }, true);
+}
+
+export function watchMotion(root) {
+  root.querySelectorAll('video[data-motion]').forEach(v => { v.muted = true; io.observe(v); });
+  retryAsVideo(root, v => { v.dataset.motion = ''; io.observe(v); });
+}

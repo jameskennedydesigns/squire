@@ -1,6 +1,7 @@
 // Case studies: a three-panel first screen, then edge-to-edge rows. Every
 // block rises 100px and resolves from a pixel mosaic as it scrolls into view.
 import { PROJECTS, still, isVideo, BRAND, CASE } from './data.js';
+import { retryAsVideo } from './motion.js';
 import { pixelCard, reducedMotion } from './effects.js';
 import { playTextReveal, holdText } from './text-reveal.js';
 
@@ -186,5 +187,12 @@ export function createCases(onBack, onOpen) {
   root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); onBack(); } });
   document.addEventListener('visibilitychange', media);
   stillVideos.addEventListener?.('change', media);
+  // an upload that isn't a picture (no file extension in the editor) plays as a video
+  retryAsVideo(root, v => {
+    const box = v.closest('.case-block,.case-cover');
+    if (box && observer && active) { observer.unobserve(box); observer.observe(box); }
+    if (v.closest('.case-hero')) visibleVideos.add(v);
+    media();
+  });
   return { start, reset, setPaused(v) { paused = v; media(); } };
 }

@@ -2,6 +2,7 @@
 // Drag or scroll to pan; the area under the cursor bulges; tiles fly in from
 // (and out to) the edges. Selecting a tile pixelates the grid and zooms into it.
 import { PROJECTS, still, isVideo, isGif, clipOf } from './data.js';
+import { videoFromImg } from './motion.js';
 import { clamp, frameLoop, pixelCard, reducedMotion } from './effects.js';
 
 const mod = (v, n) => ((v % n) + n) % n;
@@ -86,6 +87,8 @@ export function createDome(onProject) {
       return;
     }
     media.fetchPriority = priority ? 'high' : 'low';
+    // an upload that isn't a picture (no file extension in the editor) plays as a video
+    media.addEventListener('error', () => { if (tile.image !== media) return; tile.image = videoFromImg(media); tile.loading = false; load(tile, priority); }, { once: true });
     media.src = media.dataset.src;
     media.decode().catch(() => {}).then(() => (media.style.opacity = '1'));
   }
