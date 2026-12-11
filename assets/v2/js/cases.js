@@ -92,9 +92,11 @@ export function createCases(onBack, onOpen) {
   root.insertAdjacentHTML('beforeend', PROJECTS.map(page).join(''));
   let observer, warm, textObserver, textReveals = [], effects = new WeakMap(), active = false, paused = reducedMotion.matches, generation = 0, animations = [];
   const visibleVideos = new Set();
+  // videos follow the visitor's own reduced-motion setting, so they also play in the Site Editor's Edit mode
+  const stillVideos = matchMedia('(prefers-reduced-motion: reduce)');
 
   const media = () => root.querySelectorAll('video').forEach(v => {
-    if (active && !paused && !document.hidden && visibleVideos.has(v)) { if (!v.src) { v.src = v.dataset.src; v.load(); } v.play().catch(() => {}); }
+    if (active && !stillVideos.matches && !document.hidden && visibleVideos.has(v)) { if (!v.src) { v.src = v.dataset.src; v.load(); } v.play().catch(() => {}); }
     else v.pause();
   });
   const wakeMedia = block => {
@@ -183,5 +185,6 @@ export function createCases(onBack, onOpen) {
   });
   root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); onBack(); } });
   document.addEventListener('visibilitychange', media);
+  stillVideos.addEventListener?.('change', media);
   return { start, reset, setPaused(v) { paused = v; media(); } };
 }
