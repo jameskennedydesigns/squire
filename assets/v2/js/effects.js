@@ -421,13 +421,16 @@ export function grainURL() {
 }
 
 // Ordered dither of an image into a canvas: `cell` px blocks, `levels` tones per channel.
+// the drawn size of a picture or the current frame of a video (0 until it has one)
+export const mediaSize = el => [el.naturalWidth || el.videoWidth || 0, el.naturalHeight || el.videoHeight || 0];
 export function ditherInto(canvas, image, { width, height, cell = 3, levels = 12, gain = 1, focal = .5 }) {
   const g = canvas.getContext('2d', { willReadFrequently: true });
-  if (!g || !image.naturalWidth) return;
+  const [iw, ih] = mediaSize(image);
+  if (!g || !iw) return;
   canvas.width = Math.max(1, Math.ceil(width / cell));
   canvas.height = Math.max(1, Math.ceil(height / cell));
-  const k = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
-  const w = image.naturalWidth * k, h = image.naturalHeight * k;
+  const k = Math.max(canvas.width / iw, canvas.height / ih);
+  const w = iw * k, h = ih * k;
   g.drawImage(image, (canvas.width - w) * focal, (canvas.height - h) / 2, w, h);
   let frame;
   try { frame = g.getImageData(0, 0, canvas.width, canvas.height); } catch (e) { return; }   // an image from another site can't be read

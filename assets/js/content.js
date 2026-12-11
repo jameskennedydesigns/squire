@@ -87,9 +87,9 @@ window.CONTENT = {
           "approach2": "That idea informed the mark, typography, color, voice, and motion, extending into app icons, posters, a brand film, and clinician dashboard studies.",
           "challenge": "As Dova shifted toward a clinician-first audience, its identity needed to balance emotional warmth with professional credibility and remain recognizable inside a text thread.",
           "credits": "Uncharted",
-          "gallery1": "assets/img/project-dova-gallery1.mp4",
+          "gallery1": "assets/img/project-dova-gallery1.png",
           "gallery2": "assets/img/project-dova-gallery2.jpg",
-          "gallery3": "assets/img/project-dova-gallery3.gif",
+          "gallery3": "assets/img/project-dova-gallery3.png",
           "gallery4": "assets/img/project-dova-gallery4.gif",
           "galleryCount": "6",
           "liveUrl": "",
@@ -108,7 +108,7 @@ window.CONTENT = {
           "statement": "Build an identity around the space between what is said and what is held."
         },
         "disc": "assets/img/project-dova-disc.jpg",
-        "image": "assets/img/project-dova-image.png",
+        "image": "assets/img/scenes-moment-m12.mp4",
         "services": "Naming, Brand Identity, Brand Concept, Motion, Clinical Interface Studies",
         "shape": "landscape",
         "slug": "dova",
@@ -491,6 +491,9 @@ window.CONTENT = {
     "scenes.moment.m20": "assets/img/scenes-moment-m20.jpg",
     "scenes.moment.m5": "assets/img/scenes-moment-m5.mp4",
     "scenes.moment.m7": "assets/img/scenes-moment-m7.png",
-    "scenes.moment.m8": "assets/img/project-pedul-gallery8.png"
+    "scenes.moment.m8": "assets/img/project-pedul-gallery8.png",
+    "scenes.entry.image": "assets/img/scenes-entry-image.mp4",
+    "scenes.entry.image2": "assets/img/scenes-entry-image2.mp4",
+    "scenes.entry.image3": "assets/img/scenes-entry-image3.mp4"
   }
 };

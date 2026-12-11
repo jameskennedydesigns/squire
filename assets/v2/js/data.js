@@ -107,10 +107,13 @@ export const OPENING = {
 
 // Entry photos: one is shown at random on each visit (the first one in the Site Editor).
 const ENTRY_KEYS = ['scenes.entry.image', 'scenes.entry.image2', 'scenes.entry.image3', 'scenes.entry.image4', 'scenes.entry.image5'];
-const entryPhotos = ENTRY_KEYS.map(image).filter(Boolean).map(src => still(src, 'l') || src);
+// A video plays (muted, looping) with its first frame as the still behind it.
+const entryPhotos = ENTRY_KEYS.map(image).filter(Boolean);
+const entryPick = (window.CV ? entryPhotos[0] : entryPhotos[Math.random() * entryPhotos.length | 0]) || '';
 export const ENTRY = {
   keys: ENTRY_KEYS,
-  image: window.CV ? entryPhotos[0] || '' : entryPhotos[Math.random() * entryPhotos.length | 0] || '',
+  image: isVideo(entryPick) ? still(entryPick, 'l') : still(entryPick, 'l') || entryPick,
+  video: isVideo(entryPick) ? entryPick : '',
   intro: t('scenes.entry.intro'),
   since: t('scenes.entry.since'),
   status: t('scenes.entry.status'),

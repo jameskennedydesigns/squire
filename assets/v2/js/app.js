@@ -178,7 +178,7 @@ function replay(fromEntry = false) {
   stack.setAttribute('aria-expanded', 'false'); stack.setAttribute('aria-disabled', 'true'); stack.setAttribute('aria-label', 'Notifications arriving'); stack.tabIndex = 0;
   show(opening); hide(nextScene);
   videoReveal.style.opacity = '1';
-  videoReveal.style.background = fromEntry ? `url("${ENTRY.image}") 50% center / cover` : '#000';
+  videoReveal.style.background = fromEntry && ENTRY.image ? `url("${ENTRY.image}") 50% center / cover` : '#000';
   setPhase('arriving');
   video.restart();
   const run = generation;
