@@ -12,6 +12,9 @@ window.SITE = {
   timezone: "Europe/London",    // IANA timezone for the clock
   since: "2018",                // "© 2018-26"
   email: "hello@yourname.com",
+  // Where the homepage phone sends messages (a form service URL that accepts JSON POSTs,
+  // e.g. Formspree). Empty: the visitor's mail app opens with the message filled in.
+  contactEndpoint: "",
   socials: [
     { label: "LinkedIn", href: "https://www.linkedin.com/" },
     { label: "X (Twitter)", href: "https://x.com/" },

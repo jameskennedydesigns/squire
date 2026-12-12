@@ -244,13 +244,13 @@ const DATA = /*__DATA__*/null;
   // The new site, scene by scene (assets/v2/js/fields.js), then the classic pages it replaced.
   const PAGES = [
     { id: 'site-settings', name: 'Site settings', eyebrow: 'Everywhere', intro: 'Your name, brand, location and contact details. They appear in the header, the studio address, the badge and wherever {name}, {brand}, {city}, {email} or {since} is used.' },
-    { id: 's-opening', group: 'Your site, scene by scene', name: 'Entry & opening', page: 'Scene: Entry & opening', scene: 'entry', eyebrow: 'Loading screen · notifications · reel', intro: 'The first screen (a photo, picked at random from your loading screen photos, resolving behind the wordmark and the Enter button), then the four notifications that arrive over the reel.' },
-    { id: 's-moments', name: 'Moments', page: 'Scene: Moments', scene: 'moment', eyebrow: '/#/moment', intro: 'The whirl of images that settles into a turning cylinder, and the headline that resolves from pixels. Every image in the cylinder is its own moment: replace or remove each one, here or by clicking it on the canvas.' },
-    { id: 's-work', name: 'Work & projects', page: 'Scene: Work', scene: 'projects', eyebrow: '/projects/ + every project page', intro: 'The curved grid of your projects (up to 6) and everything on each project page: copy, stats, cover and gallery images. Use the arrows to set the order the grid starts with.' },
-    { id: 's-approach', name: 'Approach', page: 'Scene: Approach', scene: 'approach', eyebrow: '/approach/', intro: 'The about copy that lights up as you scroll, the headline with its folding word, and the wall of client names.' },
-    { id: 's-stories', name: 'Client stories', page: 'Scene: Client stories', scene: 'testimonials', eyebrow: '/#/testimonials', intro: 'The two quote cards. The cards between them show a result from each project, taken from that project’s stats.' },
-    { id: 's-studio', name: 'Studio', page: 'Scene: Studio', scene: 'studio', eyebrow: '/studio/', intro: 'The closing copy, headline, turning badge and the strip of portraits and project cards. The address comes from Site settings.' },
-    { id: 's-menu', name: 'Menu & contact', page: 'Scene: Menu & contact', scene: 'contact', eyebrow: 'The S / ctrlK menu and the envelope', intro: 'The search menu and the contact window. The form opens the visitor’s email with everything filled in.' },
+    { id: 's-hero', group: 'Your site, scene by scene', name: 'Hero', page: 'Scene: Hero', scene: 'hero', eyebrow: 'The top of the page', intro: 'The two-part headline with its scrolling word in brackets, the three small paragraphs and the Contact button. The floating cards are your project covers (set under Work & projects).' },
+    { id: 's-startups', name: 'Startups', page: 'Scene: Startups', scene: 'startups', eyebrow: 'Beside the wall of work', intro: 'The headline that lights up word by word and the two paragraphs beside the tilted wall of your work.' },
+    { id: 's-work', name: 'Work & projects', page: 'Scene: Projects list', scene: 'list', eyebrow: 'The projects list + every project page', intro: 'Your projects (up to 7): their names make the list, each with its own field of pictures, and everything on each project page: copy, stats, cover and gallery images. Use the arrows to set the order.' },
+    { id: 's-brands', name: 'Brands line', page: 'Scene: Brands line', scene: 'brands', eyebrow: 'The line that rides across', intro: 'The line that rides through the stack of project covers. The words in brackets get the brackets added for you.' },
+    { id: 's-numbers', name: 'Numbers', page: 'Scene: Numbers', scene: 'numbers', eyebrow: 'Beside the dark window', intro: 'The line that resolves letter by letter before the window opens onto your work.' },
+    { id: 's-explore', name: 'Explore work', page: 'Scene: Explore work', scene: 'explore', eyebrow: 'The bent gallery', intro: 'The full-screen gallery of every project picture under the lens. Click a piece on the canvas to open its project page.' },
+    { id: 's-message', name: 'Message', page: 'Scene: Message', scene: 'message', eyebrow: 'The phone at the end', intro: 'The iMessage phone: the prompts under it, the automatic reply, the chat name and photo, and the footer. Messages go to your email (Site settings).' },
     { id: 's-case', name: 'Project page labels', page: 'Scene: Project pages', scene: 'case', eyebrow: 'Every project page', intro: 'Headings and labels shared by every project page. Each project’s own copy and images are under Work & projects.' },
     { id: 'home', group: 'Classic site (the old pages)', name: 'Home', page: 'Home', eyebrow: 'home-classic.html', intro: 'The previous homepage, kept at /home-classic.html. Copy the new site reuses has moved to its scene.' },
     { id: 'portfolio', name: 'Portfolio', page: 'Portfolio', eyebrow: 'portfolio.html', intro: 'The old drag-and-scroll Portfolio page. Your projects themselves are edited under Work & projects.' },
@@ -728,7 +728,7 @@ const DATA = /*__DATA__*/null;
   }
   function renderProjects() {
     const ps = state.site.projects;
-    return `<section class="sec"><h2>Projects</h2><p class="sub">Up to 6. They fill the curved Work grid (repeating across it), the Moments ring, the client wall and the Studio strip, and each opens its own project page. Use the ↑ ↓ arrows to set the order. The disc art is used by the classic pages only.</p>
+    return `<section class="sec"><h2>Projects</h2><p class="sub">Up to 7. Their names make the projects list (each with its own field of pictures), their covers float through the hero, the brands stack and the Explore work gallery, and each opens its own project page. Use the ↑ ↓ arrows to set the order.</p>
       ${ps.map((p, i) => {
         const c = p.case || {};
         const cv = k => has(c, k) ? c[k] : (DEF.caseDefaults[k] ?? '');
@@ -755,8 +755,10 @@ const DATA = /*__DATA__*/null;
             return (n >= 4 ? listField(`projects.${i}.case.image${n}Count`, 'Images under /' + n, `<select class="f" data-path="projects.${i}.case.image${n}Count" data-rerender="1">${[1, 2, 4].map(k => `<option value="${k}" ${sc === k ? 'selected' : ''}>${k === 1 ? '1 image, full width' : k + ' images in a grid'}</option>`).join('')}</select>`, 'select') : '')
               + keys.map((key, j) => imageRow({ label: 'Image under /' + n + (sc > 1 ? ` (${j + 1} of ${sc})` : '') }, `projects.${i}.case.${key}`, c[key], !!c[key], 'path', `data-ipath="projects.${i}.case.${key}"`)).join('');
           }).join('')}
+          <p style="padding-top:8px"><button class="btn ghost small" data-projdel="${i}" type="button">Remove this project</button></p>
         </div></details>`;
-      }).join('')}</section>`;
+      }).join('')}
+      ${ps.length < 7 ? '<p style="margin-top:16px"><button class="btn ghost small" data-projadd type="button">Add a project</button></p>' : ''}</section>`;
   }
 
   /* ---- Posts -------------------------------------------------------------- */
@@ -862,6 +864,8 @@ const DATA = /*__DATA__*/null;
     else if (d.imgnone) state.images[d.imgnone] = 'none';
     else if (d.socialadd !== undefined) state.site.socials.push({ label: 'New link', href: 'https://' });
     else if (d.socialdel) state.site.socials.splice(+d.socialdel, 1);
+    else if (d.projadd !== undefined) { const ps = state.site.projects; let k = ps.length + 1; while (ps.some(p => p.slug === 'project-' + k)) k++; ps.push({ slug: 'project-' + k, title: 'New project', year: String(new Date().getFullYear()), services: '', summary: '', image: '', case: {} }); openCards.add('p' + (ps.length - 1)); }
+    else if (d.projdel) { if (b.dataset.confirm) { state.site.projects.splice(+d.projdel, 1); openCards.clear(); } else { b.dataset.confirm = '1'; b.textContent = 'Click again to remove'; return; } }
     else if (d.postadd !== undefined) { state.site.posts.push({ slug: 'new-note-' + (state.site.posts.length + 1), title: 'New note', date: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }), excerpt: 'A one-line summary of this note.' }); openCards.add('n' + (state.site.posts.length - 1)); }
     else if (d.postdel) { if (b.dataset.confirm) { state.site.posts.splice(+d.postdel, 1); } else { b.dataset.confirm = '1'; b.textContent = 'Click again to delete'; return; } }
     else return;
@@ -961,8 +965,8 @@ const DATA = /*__DATA__*/null;
      through the same state + save() as the form above.
      ====================================================================== */
   let canvasMounted = false, booted = false;
-  const cv = { file: 'scenes', param: 'entry', mode: 'edit', width: 1440 };
-  const SCENES = [['entry', 'Entry'], ['opening', 'Opening · notifications'], ['moment', 'Moments'], ['projects', 'Work'], ['approach', 'Approach'], ['testimonials', 'Client stories'], ['studio', 'Studio'], ['search', 'Search menu'], ['contact', 'Contact window']];
+  const cv = { file: 'scenes', param: 'hero', mode: 'edit', width: 1440 };
+  const SCENES = [['hero', 'Hero'], ['startups', 'Startups'], ['list', 'Projects list'], ['brands', 'Brands line'], ['numbers', 'Numbers'], ['explore', 'Explore work'], ['message', 'Message']];
   const siteBase = new URL('site/', location.href).href;
   const blobUrl = id => '/_blob/' + id + (/^video\//.test(assetTypes[id] || '') ? '#.mp4' : /^image\/gif/.test(assetTypes[id] || '') ? '#.gif' : '');
   const displayUrl = v => typeof v === 'string' && v.startsWith('asset:') ? blobUrl(v.slice(6)) : v;
@@ -1226,7 +1230,7 @@ const DATA = /*__DATA__*/null;
     const content = deepUrls(swap({ site: state.site, text: state.text, links: state.links, images: state.images }));
     const json = v => JSON.stringify(v).replace(/</g, '\\u003c');
     frame.srcdoc = html.replace(/<base href="\/">/i, '')
-      .replace(/<head>/i, `<head><base href="${siteBase}"><script>window.CONTENT=${json(content)};window.CV=${json({ scene: cv.param || 'entry', still: cv.mode === 'edit', scroll })};<\/script>`)
+      .replace(/<head>/i, `<head><base href="${siteBase}"><script>window.CONTENT=${json(content)};window.CV=${json({ scene: cv.param || 'hero', still: cv.mode === 'edit', scroll })};<\/script>`)
       .replace(/<script src="assets\/js\/content\.js"[^>]*><\/script>/, '')
       .replace(/<\/body>/i, `<script>(${sceneLayer.toString()})();<\/script></body>`);
   }
@@ -1369,12 +1373,11 @@ const DATA = /*__DATA__*/null;
     const P = parent.CANVAS, O = window.CV || {}; if (!P) return;
     addEventListener('cv:go', e => P.goScene(e.detail));
     addEventListener('cv:route', e => { if (!O.still) P.sceneShown(e.detail); });
-    window.__cvScroll = () => ({ story: (document.querySelector('.story') || {}).scrollTop || 0, cases: (document.querySelector('.case-studies') || {}).scrollTop || 0 });
+    window.__cvScroll = () => ({ page: scrollY, story: (document.querySelector('.story') || {}).scrollTop || 0, cases: (document.querySelector('.case-studies') || {}).scrollTop || 0 });
     if (O.scroll) {
       let n = 0;
       const put = () => {
-        const a = document.querySelector('.story'), b = document.querySelector('.case-studies');
-        if (a && O.scroll.story) a.scrollTop = O.scroll.story;
+        const b = document.querySelector('.case-studies');
         if (b && O.scroll.cases) b.scrollTop = O.scroll.cases;
         if (++n < 15) setTimeout(put, 120);
       };
