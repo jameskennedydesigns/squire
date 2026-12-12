@@ -41,7 +41,7 @@ export const SINCE = S.since || '2016';
 export const SOCIALS = S.socials || [];
 const CITY = S.city || S.location || '';
 const tokens = v => String(v ?? '').replace(/\{name\}/g, NAME).replace(/\{brand\}/g, BRAND).replace(/\{role\}/g, ROLE)
-  .replace(/\{city\}/g, CITY).replace(/\{email\}/g, EMAIL).replace(/\{since\}/g, SINCE);
+  .replace(/\{city\}/g, CITY).replace(/\{email\}/g, EMAIL).replace(/\{since\}/g, SINCE).replace(/\{year\}/g, new Date().getFullYear());
 
 // A scene field: its own edit, else the copy it was first taken from, else its default. "" hides it.
 export function t(key) {
@@ -64,7 +64,7 @@ export function image(key) {
 
 const split = value => String(value || '').split(',').map(s => s.trim()).filter(Boolean);
 
-export const PROJECTS = (S.projects || []).slice(0, 6).map((p, index) => {
+export const PROJECTS = (S.projects || []).slice(0, 7).map((p, index) => {
   const c = p.case || {};
   const media = [], mediaKeys = [];
   const count = Math.max(8, +c.galleryCount || 0);

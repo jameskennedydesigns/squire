@@ -3,128 +3,112 @@
 <head>
 <meta charset="utf-8">
 <base href="/">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#141414">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f5f7">
 <title>SQUIRE — James Kennedy, Design Engineer</title>
-<meta name="description" content="SQUIRE is James Kennedy's design and engineering practice, crafting brand identities, products, and digital experiences for ambitious teams.">
+<meta name="description" content="James Kennedy is a design engineer helping emerging technologies and early-stage startups hit fundraising goals, build compelling products and craft strong identities.">
 <link rel="preload" href="assets/fonts/InterDisplay-500-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/v2/media/project-pedul-gallery5-l.webp" as="image" fetchpriority="high">
-<link rel="stylesheet" href="assets/v2/css/app.css">
+<link rel="stylesheet" href="assets/v3/css/site.css">
+<link rel="stylesheet" href="assets/v3/css/cases.css">
 <script src="assets/js/config.js" defer></script>
 <script src="assets/js/content.js" defer></script>
 <script src="assets/js/content-runtime.js" defer></script>
-<script type="module" src="assets/v2/js/app.js"></script>
+<script type="module" src="assets/v3/js/main.js"></script>
 </head>
-<body data-page="home">
-<main class="stage" data-phase="loading">
+<body>
+<header class="nav">
+  <a class="nav-logo" href="/" aria-label="Back to the top"><span class="nav-mark" aria-hidden="true"></span><span class="nav-brand"></span></a>
+  <button class="nav-contact" type="button" aria-keyshortcuts="Meta+K Control+K">
+    <span class="nav-contact-label" data-cv="scenes.header.contact"></span>
+    <kbd aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M5.5 5.5v5m5-5v5m-5-5h5m-5 5h5M5.5 5.5H4a1.5 1.5 0 1 1 1.5-1.5v1.5Zm5 0V4A1.5 1.5 0 1 1 12 5.5h-1.5Zm-5 5H4A1.5 1.5 0 1 0 5.5 12v-1.5Zm5 0V12a1.5 1.5 0 1 0 1.5-1.5h-1.5Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>K</kbd>
+  </button>
+</header>
 
-  <section class="entry" aria-label="Welcome">
-    <img class="entry-image" src="assets/v2/media/project-pedul-gallery5-l.webp" alt="" fetchpriority="high">
-    <canvas class="entry-dither" aria-hidden="true"></canvas>
-    <div class="entry-shade" aria-hidden="true"></div>
-    <canvas class="entry-spotlight" aria-hidden="true"></canvas>
-    <p class="entry-intro" data-slot="entry-intro"></p>
-    <p class="entry-since" data-slot="entry-since"></p>
-    <h1 class="entry-wordmark" aria-label="SQUIRE"></h1>
-    <p class="entry-status">Getting things ready</p>
-    <div class="entry-actions" hidden>
-      <button class="enter" type="button"><span class="enter-label">Enter studio</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    </div>
-  </section>
+<canvas class="ruler" aria-hidden="true"></canvas>
 
-  <section class="next-scene" tabindex="-1" aria-label="Selected moments from the work" aria-describedby="tornado-help" aria-hidden="true" inert>
-    <p class="sr-only" id="tornado-help">Drag, or use the arrow keys, to explore. Press Page Down to continue to the work.</p>
-    <p class="tornado-hint">Drag to explore</p>
-    <button class="moment-continue section-continue" type="button" aria-label="Continue to the work" disabled>↓</button>
-    <div class="tornado" aria-hidden="true"><div class="tornado-cards"></div></div>
-    <h2 class="moment-title"></h2>
-  </section>
+<main class="story">
+  <div class="stage">
+    <!-- the cards that drift around the hero, gather into a carousel and lay down as a wall -->
+    <div class="deck-view" aria-hidden="true"><div class="deck"></div></div>
 
-  <section class="case-studies" tabindex="-1" hidden inert>
-    <a class="case-back" href="/projects/"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-cv="scenes.case.back">Back to work</span></a>
-  </section>
+    <section class="hero layer" data-scene="hero" aria-labelledby="hero-title">
+      <h1 class="hero-title" id="hero-title">
+        <span class="hero-group hero-group-1"><span class="hero-line" data-cv="scenes.hero.line1"></span> <span class="hero-line" data-cv="scenes.hero.line2"></span></span>
+        <span class="hero-group hero-group-2"><span class="hero-line" data-cv="scenes.hero.line3"></span> <span class="hero-line"><span data-cv="scenes.hero.line4"></span> <span class="paren" data-cv="scenes.hero.word">(<span class="marquee"><span class="marquee-track"></span></span>)</span></span></span>
+      </h1>
+      <div class="hero-texts">
+        <p class="hero-text hero-text-1" data-cv="scenes.hero.text1"></p>
+        <p class="hero-text hero-text-2" data-cv="scenes.hero.text2"></p>
+        <p class="hero-text hero-text-3" data-cv="scenes.hero.text3"></p>
+      </div>
+    </section>
 
-  <section class="story" tabindex="0" aria-label="Approach and client stories" aria-hidden="true" inert>
-    <div class="story-runway"><div class="story-viewport">
-      <div class="story-copy"></div>
-      <h2 class="story-title"></h2>
-      <div class="logo-wall" role="group" aria-label="Selected clients"></div>
-      <button class="story-continue section-continue" type="button" aria-label="Continue to the studio">↓</button>
-      <div class="testimonials" tabindex="0" role="region" aria-label="Client stories. Drag or use left and right arrows."><div class="testimonial-track"></div></div>
-    </div></div>
-  </section>
+    <section class="startups layer" data-scene="startups" aria-labelledby="startups-title">
+      <h2 class="startups-title reveal-words" id="startups-title" data-cv="scenes.startups.title"></h2>
+      <p class="startups-copy startups-copy-1" data-cv="scenes.startups.p1"></p>
+      <p class="startups-copy startups-copy-2" data-cv="scenes.startups.p2"></p>
+    </section>
 
-  <section class="projects" tabindex="-1" aria-label="Selected work" aria-describedby="dome-help" aria-hidden="true" inert>
-    <h2 class="sr-only">Selected work</h2>
-    <p class="sr-only" id="dome-help">Drag or use the arrow keys to move through the work. Select a project to open it.</p>
-    <div class="project-source sr-only"></div>
-    <div class="dome-surface"></div>
-    <nav class="project-controls" aria-label="Sections">
-      <button class="projects-back glass-btn" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M5 8h6M8.5 5.5 11 8l-2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="btn-label" data-cv="scenes.work.back">Back</span></button>
-      <button class="projects-next glass-btn" type="button"><span class="btn-label" data-cv="scenes.work.continue">Continue</span><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M5 8h6M8.5 5.5 11 8l-2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    </nav>
-  </section>
+    <section class="work-list layer" data-scene="list" aria-label="Selected projects">
+      <canvas class="list-ruler" aria-hidden="true"></canvas>
+      <ol class="list-items"></ol>
+      <div class="fields"></div>
+    </section>
 
-  <section class="final-scene" tabindex="-1" aria-label="The studio" aria-hidden="true" inert>
-    <div class="final-copy"></div>
-    <h2 class="final-title"></h2>
-    <svg class="final-joy" viewBox="0 0 400 400" aria-hidden="true"></svg>
-    <address class="final-address"></address>
-    <p class="final-copyright"></p>
-    <div class="team-strip" tabindex="0" role="region" aria-label="The studio. Drag or use left and right arrows."><div class="team-track"></div></div>
-  </section>
+    <section class="brands layer" data-scene="brands" aria-label="Who I work with">
+      <div class="brands-stack" aria-hidden="true"></div>
+      <h2 class="brands-line" data-cv="scenes.brands.before,scenes.brands.word,scenes.brands.after"><span class="brands-ride"></span></h2>
+    </section>
 
-  <p class="joy-label" data-slot="joy-label"></p>
+    <section class="numbers layer" data-scene="numbers" aria-label="In numbers">
+      <p class="numbers-line" data-cv="scenes.numbers.left,scenes.numbers.right"></p>
+    </section>
 
-  <section class="opening" tabindex="-1" aria-label="Introduction">
-    <h1 class="sr-only">SQUIRE — James Kennedy, Design Engineer</h1>
-    <button class="opening-continue section-continue" type="button" aria-label="Continue" disabled>↓</button>
-    <div class="reel" aria-hidden="true"></div>
-    <div class="reel-shade" aria-hidden="true"></div>
-    <div class="reel-dither" aria-hidden="true"></div>
-    <div class="video-reveal" aria-hidden="true"></div>
-    <div class="notifications" tabindex="0" role="button" aria-disabled="true" aria-expanded="false" aria-label="Notifications arriving" data-ready="false" data-expanded="false"><ol class="notification-list"></ol></div>
-    <p class="sr-only announcements" aria-live="polite"></p>
-  </section>
+    <section class="explore layer" data-scene="explore" aria-labelledby="explore-title">
+      <div class="explore-window">
+        <div class="explore-tiles"></div>
+        <canvas class="explore-gl" aria-hidden="true"></canvas>
+      </div>
+      <h2 class="explore-title" id="explore-title" data-cv="scenes.explore.title"></h2>
+      <p class="explore-hint"><span class="explore-hint-text" data-cv="scenes.explore.hint"></span><span class="explore-name" aria-live="polite"></span></p>
+    </section>
 
-  <div class="spotlight" aria-hidden="true"></div>
-
-  <header class="site-header" inert>
-    <a class="logo" href="/" aria-label="SQUIRE, replay the introduction"><span data-slot="brand">SQUIRE</span><sup>®</sup></a>
-    <div class="header-actions">
-      <button class="mark-button" type="button" aria-label="Open menu" aria-haspopup="dialog"><span aria-hidden="true">S</span></button>
-      <button class="search-shortcut" type="button" aria-label="Search the site" aria-haspopup="dialog"><span class="shortcut-label" aria-hidden="true">ctrlK</span></button>
-      <button class="contact" type="button" aria-label="Contact" aria-haspopup="dialog"><svg viewBox="0 0 17 13" aria-hidden="true"><rect x=".75" y=".75" width="15.5" height="11.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="m1.5 1.8 7 5.4 7-5.4" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
-    </div>
-  </header>
+    <section class="message layer" id="contact" data-scene="message" aria-labelledby="message-title">
+      <h2 class="message-title" id="message-title"><span data-cv="scenes.message.title1"></span><br><span class="arrow" aria-hidden="true">→</span> <span data-cv="scenes.message.title2"></span></h2>
+      <div class="phone-wrap">
+        <div class="phone-glow" aria-hidden="true"></div>
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="ios-status" aria-hidden="true"><span class="ios-time">9:41</span><span class="ios-island"></span><span class="ios-icons"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 16 12"><path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.2-1.3A10.3 10.3 0 0 0 8 .4C5.2.4 2.6 1.5.8 3.3L2 4.6a8.5 8.5 0 0 1 6-2.4Zm0 3.6c1.3 0 2.5.5 3.4 1.3l1.2-1.3A6.7 6.7 0 0 0 8 4c-1.8 0-3.4.7-4.6 1.8l1.2 1.3c.9-.8 2.1-1.3 3.4-1.3Zm0 3.6c-.4 0-.8.1-1.1.4L8 11.6l1.1-1.8c-.3-.3-.7-.4-1.1-.4Z"/></svg><span class="ios-battery"><span></span></span></span></div>
+            <div class="ios-head">
+              <span class="ios-back" aria-hidden="true"><svg viewBox="0 0 10 18"><path d="M8.5 1.5 1.5 9l7 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <span class="ios-avatar" data-cv-img="scenes.message.avatar"></span>
+              <span class="ios-name" data-cv="scenes.message.name"></span>
+            </div>
+            <ol class="ios-thread" aria-live="polite" aria-label="Conversation"></ol>
+            <form class="ios-compose" autocomplete="on" novalidate>
+              <label class="sr-only" for="ios-input">Message</label>
+              <input id="ios-input" class="ios-input" type="email" name="email" autocomplete="email" enterkeyhint="send">
+              <button class="ios-send" type="submit" aria-label="Send" disabled><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="10"/><path d="M10 15V5.5M5.8 9.4 10 5.2l4.2 4.2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            </form>
+          </div>
+        </div>
+      </div>
+      <p class="message-prompt" aria-live="polite"></p>
+      <footer class="message-foot">
+        <p class="foot-copy" data-cv="scenes.message.copyright"></p>
+        <ul class="foot-socials"></ul>
+        <a class="foot-email"></a>
+        <button class="foot-top" type="button"><span data-cv="scenes.message.top"></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </footer>
+    </section>
+  </div>
 </main>
 
-<dialog class="sheet search-sheet" aria-label="Search">
-  <button class="sheet-close" type="button" data-no-pixels aria-label="Close">esc</button>
-  <div class="search-panel">
-    <label class="search-field"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="m11 11 3.5 3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><input type="search" placeholder="Search the studio" aria-label="Search" autocomplete="off"></label>
-    <div class="search-tabs" role="group" aria-label="Filter"><button type="button" data-no-pixels data-tab="all" aria-pressed="true">All</button><button type="button" data-no-pixels data-tab="page" aria-pressed="false">Pages</button><button type="button" data-no-pixels data-tab="work" aria-pressed="false">Work</button></div>
-    <ul class="search-results" role="listbox"></ul>
-  </div>
-</dialog>
+<section class="case-studies" tabindex="-1" hidden inert>
+  <a class="case-back" href="/"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-cv="scenes.case.back">Back to work</span></a>
+</section>
 
-<dialog class="sheet contact-sheet" aria-label="Contact">
-  <button class="sheet-close" type="button" data-no-pixels aria-label="Close">esc</button>
-  <form class="contact-panel" method="dialog">
-    <h2 data-slot="contact-copy"></h2>
-    <p class="contact-label"><span>Start with your details</span><span>* Required, thanks</span></p>
-    <div class="contact-fields">
-      <label><svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="4.5" r="2.7" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M1.8 13c.6-2.7 2.7-4.2 5.2-4.2s4.6 1.5 5.2 4.2" fill="none" stroke="currentColor" stroke-width="1.2"/></svg><input name="name" required placeholder="Your name*" autocomplete="name"></label>
-      <label><svg viewBox="0 0 17 13" aria-hidden="true"><rect x=".75" y=".75" width="15.5" height="11.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="m1.5 1.8 7 5.4 7-5.4" fill="none" stroke="currentColor" stroke-width="1.3"/></svg><input name="email" type="email" required placeholder="Your email*" autocomplete="email"></label>
-      <label><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 3h10M2 7h10M2 11h6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg><textarea name="message" rows="3" placeholder="What are you building?"></textarea></label>
-    </div>
-    <div class="contact-actions">
-      <a class="glass-btn linkedin" target="_blank" rel="noopener">LinkedIn</a>
-      <button class="glass-btn send" type="submit" disabled>Send by email</button>
-    </div>
-  </form>
-</dialog>
-
-<noscript><p style="position:fixed;bottom:30px;width:100%;text-align:center;color:#fff">This site needs JavaScript for its scenes. <a href="home-classic.html">Open the classic site</a>.</p></noscript>
+<noscript><p style="position:fixed;bottom:30px;width:100%;text-align:center">This site needs JavaScript for its scenes. <a href="home-classic.html">Open the classic site</a>.</p></noscript>
 </body>
 </html>
