@@ -162,6 +162,8 @@ function sourceOf(lx, ly, aspect, L) {
 const PI = Math.PI;
 const pot = n => { let p = 1; while (p < n) p *= 2; return p; };
 const wrap = (v, n) => ((v % n) + n) % n;
+const wrapS = (v, n) => wrap(v + n / 2, n) - n / 2;     // the nearest way round, either side of 0
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
 export function createExplore(stage, { open }) {
   const nums = stage.querySelector('.numbers'), line = nums.querySelector('.numbers-line');
@@ -213,7 +215,10 @@ export function createExplore(stage, { open }) {
     if (gl) tilesEl.querySelectorAll('video').forEach(v => v.pause());
     paintSoon();
   }
-  tilesEl.addEventListener('click', e => { const a = e.target.closest('[data-project-link]'); if (!a || EDITING) return; e.preventDefault(); if (moved < 6) open(a.dataset.projectLink); });
+  tilesEl.addEventListener('click', e => { const a = e.target.closest('[data-project-link]'); if (!a || EDITING) return; e.preventDefault(); if (moved < 6) openPiece(+a.dataset.i); });
+  // the piece last opened: coming back, the field centres on it
+  let lastPiece = -1;
+  const openPiece = i => { if (!tiles[i]) return; lastPiece = i; open(tiles[i].it.slug); };
 
   // ---- WebGL: the block painted once into a repeating texture, seen through the distortion ----
   let gl = null, prog, texObj, U = {}, paintCanvas, painted = false;
@@ -313,7 +318,7 @@ export function createExplore(stage, { open }) {
     drag.on = false; root.classList.remove('dragging');
     // a still hand: the pointer stopped before it let go
     if (performance.now() - drag.t > 80) drag.vx = drag.vy = 0;
-    if (moved < 6 && gl && e.type === 'pointerup') { const i = pieceAt(e.clientX, e.clientY); if (i >= 0 && !EDITING) open(tiles[i].it.slug); }
+    if (moved < 6 && gl && e.type === 'pointerup') { const i = pieceAt(e.clientX, e.clientY); if (i >= 0 && !EDITING) openPiece(i); }
   }
   for (const el of [canvas, tilesEl]) {
     el.addEventListener('pointerdown', down);
@@ -346,6 +351,7 @@ export function createExplore(stage, { open }) {
   let E = {}, state = { x: 0, y: 0, w: 1, h: 1, look: looksAt(0), out: null, off: [0, 0] }, throwV = [0, 0];
   function update(T, time, dt, tl) {
     E = tl;
+    if (back.wanted && performance.now() - back.wanted.at > 700) { back.wanted = null; root.classList.remove('returning'); }   // came back somewhere else
     // numbers
     const nOn = T > E.numbers - .2 && T < E.expand + .5;
     nums.classList.toggle('on', nOn);
@@ -406,6 +412,8 @@ export function createExplore(stage, { open }) {
     nextBtn.classList.toggle('shown', nextOn > .5);
     // as the window opens out the field grows about the window's middle, from the panel's three rows to a piece and
     // a half on the whole screen
+    let backTo = -1;
+    if (back.wanted && open01 > .5 && leave === 0) { backTo = centreOn(back.wanted.slug, P, drift); back.wanted = null; }
     const zoom = Math.pow(Z, grow - 1), F = anchor(P, drift);
     const veil = veiledAt && T < E.expand && veiledAt(T) ? 1 : 0;
     state = { x, y, w, h, look, out, veil, zoom, off: [F[0] - w / 2 / zoom, F[1] - h / 2 / zoom] };
@@ -416,8 +424,83 @@ export function createExplore(stage, { open }) {
       tilesEl.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${zoom.toFixed(4)}) translate3d(${(-ox).toFixed(1)}px,${(-oy).toFixed(1)}px,0)`;
       tilesEl.style.transformOrigin = '0 0';
     }
+    if (backTo >= 0) playBack(backTo);
+    else if (!back.wanted && !back.playing) root.classList.remove('returning');
     if (gl && painted) draw();
   }
+
+  // ---- back from a project: the field centres on the piece that was opened, which shrinks back into its place from
+  // the whole screen while the pieces round it come in from every side, each along its line from the middle: the
+  // top row from the top of the arc, the middle from left and right, the bottom row from below ----
+  const backEl = document.createElement('div');
+  backEl.className = 'explore-back'; backEl.setAttribute('aria-hidden', 'true');
+  canvas.after(backEl);
+  const back = { wanted: null, playing: false, anims: [] };
+  function comeBack(slug) {
+    if (EDITING || reduced.matches || !slug) return;
+    back.wanted = { slug, at: performance.now() };
+    root.classList.add('returning');      // nothing shows until the pieces come in
+  }
+  function centreOn(slug, P, drift) {
+    const F = anchor(P, drift);
+    let i = tiles[lastPiece] && tiles[lastPiece].it.slug === slug ? lastPiece : -1;
+    if (i < 0) {   // opened from somewhere else: the piece of that project nearest the middle
+      let best = Infinity;
+      tiles.forEach((p, j) => {
+        if (p.it.slug !== slug) return;
+        const d = wrapS(p.x + p.w / 2 - F[0], PW) ** 2 + wrapS(p.y + p.h / 2 - F[1], PH) ** 2;
+        if (d < best) { best = d; i = j; }
+      });
+    }
+    if (i < 0) return -1;
+    const p = tiles[i];
+    drag.ox += wrapS(p.x + p.w / 2 - F[0], PW); drag.oy += wrapS(p.y + p.h / 2 - F[1], PH);
+    drag.vx = drag.vy = 0; pend[0] = pend[1] = 0; throwV = [0, 0];
+    return i;
+  }
+  function playBack(i) {
+    back.anims.forEach(a => a.cancel()); back.anims = [];
+    backEl.textContent = '';
+    const z = state.zoom || 1, cx = state.x + state.w / 2, cy = state.y + state.h / 2;
+    const fx = wrap(state.off[0] + state.w / 2 / z, PW), fy = wrap(state.off[1] + state.h / 2 / z, PH);
+    const diag = Math.hypot(vw, vh), els = tilesEl.children;
+    let centre = null;
+    tiles.forEach((p, j) => {
+      for (let kx = -1; kx <= 1; kx++) for (let ky = -1; ky <= 1; ky++) {
+        const l = cx + (p.x + kx * PW - fx) * z, t = cy + (p.y + ky * PH - fy) * z, w = p.w * z, h = p.h * z;
+        if (l > vw || t > vh || l + w < 0 || t + h < 0) continue;
+        const card = document.createElement('div');
+        card.className = 'eb-card';
+        card.style.cssText = `left:${l.toFixed(1)}px;top:${t.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px`;
+        const m = els[j] && els[j].querySelector('img,video');
+        if (m) { const c = m.cloneNode(true); card.append(c); if (c.tagName === 'VIDEO') { c.muted = true; c.play().catch(() => {}); } }
+        backEl.append(card);
+        const dx = l + w / 2 - cx, dy = t + h / 2 - cy, d = Math.hypot(dx, dy);
+        if (j === i && d < 2) {
+          // the piece you opened: from the whole screen back down to its place
+          card.classList.add('eb-centre'); centre = card;
+          const k = Math.max(vw / w, vh / h);
+          back.anims.push(card.animate([{ transform: `scale(${k.toFixed(3)})` }, { transform: 'none' }], { duration: 1100, easing: 'cubic-bezier(.65,0,.25,1)', fill: 'backwards' }));
+          continue;
+        }
+        // the rest: from off the screen, out along the line from the middle through them, nearer ones first
+        const push = diag * .75, ux = d ? dx / d : 0, uy = d ? dy / d : 1, delay = 140 + d / diag * 320;
+        back.anims.push(card.animate([{ transform: `translate(${(ux * push).toFixed(1)}px,${(uy * push).toFixed(1)}px) scale(1.12)` }, { transform: 'none' }],
+          { duration: 1300, delay, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }));
+      }
+    });
+    if (centre) backEl.append(centre);   // on top while it shrinks
+    back.playing = true;
+    backEl.classList.add('on');
+    const done = () => {
+      // the live field (with its prism) fades back in under the pieces
+      root.classList.remove('returning');
+      backEl.classList.remove('on');
+      setTimeout(() => { if (!backEl.classList.contains('on')) { backEl.textContent = ''; back.playing = false; } }, 500);
+    };
+    Promise.all(back.anims.map(a => a.finished)).then(done, () => {});
+  }
+
   function draw() {
     const L = state.look;
     gl.uniform1i(U.tex, 0);
@@ -466,5 +549,5 @@ export function createExplore(stage, { open }) {
 
   // the page's scroll, taken by the field while the page holds at the gallery
   const nudge = (dx, dy) => { pend[0] += dx; pend[1] += dy; };
-  return { layout, update, placesAt, nudge, nextButton: nextBtn, setVeil: fn => { veiledAt = fn; } };
+  return { layout, update, placesAt, nudge, comeBack, nextButton: nextBtn, setVeil: fn => { veiledAt = fn; } };
 }

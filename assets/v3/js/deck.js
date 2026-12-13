@@ -14,6 +14,7 @@
 import { createStage, E } from './gl/stage.js';
 import { thumb, COVERS, deal, WORK, clamp, lerp, rng, isVideo, cardSize } from './content.js';
 import { clipOf } from '../../v2/js/data.js';
+import { onTheme } from './theme.js';
 
 const PI = Math.PI, D = PI / 180;
 // ---- quaternions [x, y, z, w] ----
@@ -599,6 +600,8 @@ export function createDeck(stageEl, { open, still = false }) {
     if (!(quiet && last.quiet)) S.draw(cards, cam, fx);
     last = { cards, cam, quiet, over };
   }
+  // a new theme: paint the paper again in its colour, even on a frame where nothing moves
+  onTheme(() => { last.quiet = false; });
   function slideAt(T, tl) {
     // the rows slide while the startups copy is up, easing in and out
     const a = tl.hero * HERO.land[1], b = tl.over.start, v = clamp((T - a) / (b - a));

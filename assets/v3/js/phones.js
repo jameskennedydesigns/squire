@@ -10,7 +10,7 @@
 //
 // Every pose is read from a few keyframes laid along s (monotone curves through them, so nothing overshoots).
 import * as THREE from '../../vendor/three/three.module.min.js';
-import { PAPER } from './theme.js';
+import { PAPER, onTheme } from './theme.js';
 
 const D = Math.PI / 180;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -426,6 +426,8 @@ export function createPhones(host, { phoneEl, screenEl }) {
     if (!on) { screenEl.style.transform = ''; screenEl.style.visibility = ''; shown = null; dirty = true; }
   }
   layout();
+  // a new theme: draw again in its colours even though nothing has moved
+  onTheme(() => { dirty = true; if (lastS >= 0) update(lastS); });
   // 0: upright; 1: tipped towards you for typing
   const setTilt = v => { tilt = clamp(v, 0, 1); };
   return { layout, update, show, canvas, setTilt };

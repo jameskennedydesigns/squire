@@ -257,14 +257,14 @@ addEventListener('keydown', e => {
 nav.querySelector('.nav-logo').addEventListener('click', e => { e.preventDefault(); if (projectOpen) closeProject(); else scrollToT(0); });
 
 // ---- project pages ----
-let projectOpen = false, savedY = 0;
+let projectOpen = false, savedY = 0, openSlug = '';
 const cases = createCases(() => closeProject(), slug => openProject(slug));
 function openProject(slug, push = true) {
   if (CV && CV.still) { dispatchEvent(new CustomEvent('cv:go', { detail: `project/${slug}` })); return; }
   if (!projectOpen) savedY = scrollY;
   cases.reset();
   if (!cases.start(slug)) return;
-  projectOpen = true;
+  projectOpen = true; openSlug = slug;
   document.documentElement.classList.add('locked');
   if (push && !CV) history.pushState({ project: slug }, '', `/projects/${slug}/`);
   if (CV) dispatchEvent(new CustomEvent('cv:route', { detail: `project/${slug}` }));
@@ -272,6 +272,7 @@ function openProject(slug, push = true) {
 function closeProject(push = true) {
   if (!projectOpen) return;
   projectOpen = false;
+  explore.comeBack(openSlug);   // if this lands back in the open gallery, its pieces come in round the one you opened
   cases.reset();
   document.documentElement.classList.remove('locked');
   scrollTo({ top: savedY, behavior: 'instant' });

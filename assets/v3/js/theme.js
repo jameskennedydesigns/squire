@@ -16,11 +16,21 @@ function apply() {
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#101012' : '#f5f5f7');
   listeners.forEach(fn => fn(dark));
 }
+// The change crossfades: the page as it was fades into the page as it is (a view transition, where the browser has
+// them; site.css sets its pace). Everything, the WebGL and the phones included, is redrawn in the new colours at once,
+// under the fade, so nothing changes in steps.
+const still = matchMedia('(prefers-reduced-motion: reduce)');
 export function setTheme(dark, save = true) {
   if (dark === isDark() && root.dataset.theme) return;
-  root.dataset.theme = dark ? 'dark' : 'light';
-  if (save) try { localStorage.setItem(KEY, root.dataset.theme); } catch { /* private mode: the choice lasts this visit */ }
-  apply();
+  const flip = () => {
+    root.dataset.theme = dark ? 'dark' : 'light';
+    if (save) try { localStorage.setItem(KEY, root.dataset.theme); } catch { /* private mode: the choice lasts this visit */ }
+    apply();
+  };
+  if (document.startViewTransition && !still.matches && !document.hidden && root.dataset.theme) {
+    try { document.startViewTransition(flip); return; } catch { /* fall through */ }
+  }
+  flip();
 }
 apply();
 
@@ -41,6 +51,7 @@ export function themeControls(button) {
     const k = e.key.toLowerCase();
     if (k !== 'd' && k !== 'l') return;
     e.preventDefault();
+    if (e.repeat) return;
     setTheme(k === 'd');
   });
 }
