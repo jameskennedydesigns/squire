@@ -362,7 +362,7 @@ export function createExplore(stage, { open }) {
     const grow = span(T, E.expand, E.expand + .8);
     // the way out: the field is drawn into rays and goes to the paper, then light breaks through for the phone
     const leave = span(T, E.message - 1.1, E.message - .45);
-    const out = { k: 16 * leave * leave, z: 1 + 1.8 * leave * leave, lift: Math.pow(span(T, E.message - 1.0, E.message - .6), 1.5), whiten: smooth(span(T, E.message - .78, E.message - .52)), burst: Math.sin(PI * span(T, E.message - .7, E.message + .25)) };
+    const out = { k: 16 * leave * leave, z: 1 + 1.8 * leave * leave, lift: Math.pow(span(T, E.message - 1.0, E.message - .6), 1.5), whiten: smooth(span(T, E.message - .78, E.message - .52)), burst: 0 };   // the phones' own lens takes the light from here (phones.js)
     open01 = grow * (1 - leave);
     root.classList.toggle('open', open01 > .5);
     const x = lerp(P.x, 0, grow), w = lerp(P.w, vw, grow);

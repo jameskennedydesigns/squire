@@ -3,6 +3,8 @@
 // a cluster around its cover (the one solid, slightly larger card) and a cloud
 // of small pieces drifting through depth. Each project gets the same field.
 import { t, esc, thumb, mediaHTML, WORK, rng, clamp, lerp, EDITING } from './content.js';
+// one arrow, drawn, for the list and its button alike: a typed arrow is a different width in every font and got cut off
+const ARROW = '<svg viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="miter"><path d="M0 8h18M11 1l7 7-7 7"/></svg>';
 
 const CLUSTER = 11, DUST = 44;
 
@@ -12,7 +14,7 @@ export function createList(stage, { open, fields: withFields = true }) {
   const ruler = root.querySelector('.list-ruler');
   const n = WORK.length;
 
-  list.innerHTML = WORK.map((w, i) => `<li data-i="${i}"><a href="/projects/${esc(w.slug)}/" data-project-link="${esc(w.slug)}" data-cv-p="${esc(w.slug)}"><span class="arrow" aria-hidden="true">→</span><span data-cv="@card:title">${esc(w.title)}</span></a></li>`).join('');
+  list.innerHTML = WORK.map((w, i) => `<li data-i="${i}"><a href="/projects/${esc(w.slug)}/" data-project-link="${esc(w.slug)}" data-cv-p="${esc(w.slug)}"><span class="arrow" aria-hidden="true">${ARROW}</span><span data-cv="@card:title">${esc(w.title)}</span></a></li>`).join('');
   const items = [...list.children];
   const openBtn = document.createElement('a');
   openBtn.className = 'field-open';
@@ -84,7 +86,7 @@ export function createList(stage, { open, fields: withFields = true }) {
     });
     fields.forEach(f => { if (f.i === prev) f.dir = k > prev ? -1 : 1; if (f.i === k) f.dir = k > prev ? 1 : -1; });
     const w = WORK[k];
-    if (w) { openBtn.href = `/projects/${w.slug}/`; openBtn.dataset.projectLink = w.slug; openBtn.innerHTML = `<span>${esc(label)}</span><span aria-hidden="true">→</span><span class="sr-only"> ${esc(w.title)}</span>`; openBtn.hidden = !label; }
+    if (w) { openBtn.href = `/projects/${w.slug}/`; openBtn.dataset.projectLink = w.slug; openBtn.innerHTML = `<span>${esc(label)}</span><span class="open-arrow" aria-hidden="true">${ARROW}</span><span class="sr-only"> ${esc(w.title)}</span>`; openBtn.hidden = !label; }
     drawRuler(k);
   }
   function drawRuler(k) {

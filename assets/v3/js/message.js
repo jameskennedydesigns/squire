@@ -2,7 +2,7 @@
 // texts their email, then what they need; an automatic reply comes back and the
 // message is emailed through the site's own endpoint (api/contact.js, which sends with Resend),
 // or SITE.contactEndpoint when one is set. It never opens the visitor's mail app.
-import { t, image, esc, thumb, mediaHTML, SITE, EMAIL, SOCIALS, NAME, clamp, span, EDITING } from './content.js';
+import { t, image, esc, thumb, mediaHTML, SITE, EMAIL, SOCIALS, NAME, clamp, span, EDITING, COVERS } from './content.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -108,14 +108,37 @@ export function createMessage(stage, { toTop }) {
   }
 
   let M = 18;
+  // the phones, in 3D (phones.js): loaded once the gallery is near, and only where WebGL 2 runs. Until they are
+  // ready, and wherever they cannot be, the page phone does it alone (below)
+  let phones = null, loading = false;
+  const screenEl = root.querySelector('.phone-screen');
+  const pictures = COVERS.map(c => thumb(c.src, 'l')).filter(m => m && !m.video).map(m => m.url).slice(1, 3);
+  function loadPhones() {
+    if (loading || EDITING || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    loading = true;
+    import('./phones.js').then(({ createPhones }) => {
+      root.classList.add('phone-3d');
+      phone.style.transform = ''; phone.style.filter = ''; phone.parentElement.style.opacity = '';
+      phones = createPhones(root, { phoneEl: phone, screenEl, pictures });
+      if (!phones) root.classList.remove('phone-3d');
+    }).catch(() => {});
+  }
   // the phone comes through the light: seen very near and soft, it pulls back into place while two more
   // tumble past either side and go; then the title, then the rest
   const out3 = v => 1 - Math.pow(1 - clamp(v), 3);
   function update(T, time, dt, tl) {
     M = tl.message;
+    if (T > M - 3.2) loadPhones();
     const on = T > M - .65;
     root.classList.toggle('on', on);
+    if (phones) phones.show(on);
     if (!on) return;
+    const tIn = span(T, M + .55, M + .9);
+    titleEl.style.opacity = tIn; titleEl.style.transform = `translateY(${(1 - tIn) * 40}px)`;
+    const rest = span(T, M + .7, M + 1.05);
+    prompt.style.opacity = rest;
+    root.querySelector('.message-foot').style.opacity = rest;
+    if (phones) { phones.update((T - (M - .58)) / 1.38); return; }
     const e = span(T, M - .56, M + .45), k = out3(e);
     const blur = (1 - Math.min(1, e / .8)) * 14;
     phone.style.transform = `translate3d(0,${((1 - k) * 6).toFixed(2)}vh,0) scale(${(4.6 - 3.6 * k).toFixed(4)}) rotateY(${(-(1 - k) * 28).toFixed(2)}deg) rotateZ(${((1 - k) * 8).toFixed(2)}deg)`;
@@ -131,11 +154,6 @@ export function createMessage(stage, { toTop }) {
       el.style.filter = `blur(${((1 - out3(g)) * 4).toFixed(1)}px)`;
     });
     glow.style.opacity = 0;
-    const tIn = span(T, M + .4, M + .8);
-    titleEl.style.opacity = tIn; titleEl.style.transform = `translateY(${(1 - tIn) * 40}px)`;
-    const rest = span(T, M + .7, M + 1.05);
-    prompt.style.opacity = rest;
-    root.querySelector('.message-foot').style.opacity = rest;
   }
-  return { update, layout() {}, focus: () => input.focus({ preventScroll: true }) };
+  return { update, layout() { phones?.layout(); }, focus: () => input.focus({ preventScroll: true }) };
 }
