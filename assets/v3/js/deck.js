@@ -1,0 +1,720 @@
+// The cards, from the hero to the brands line, drawn on the WebGL stage (gl/stage.js).
+//
+//  hero      sheets come up out of the hole of a ring of light at the middle of the page, round its inner side and
+//            fly out past the frame's edges, turning and bending like paper in the air; the pointer pushes them
+//  gather    once you scroll the air stops: the sheets swirl into a turning carousel (a rolodex tipped towards you)
+//  land      the carousel lets its cards go one at a time, each thrown onto a tilted wall where it settles like a
+//            sheet of paper falling onto a table, swaying as it lands; the camera's lens lengthens onto the wall
+//  stays     the wall, framed beside the startups copy, slides row against row
+//  over      the wall's cards peel away; twelve of them fly into the first project's carousel
+//  list      each project turns as a ring of twelve cards; the next project comes in as a wave of cards turning over
+//  brands    the ring gathers into a stack in the middle that the line rides through
+//
+// Every card's bend and flutter also follows how fast it moves (paper), on top of the pose it is given.
+import { createStage, E } from './gl/stage.js';
+import { thumb, COVERS, deal, WORK, clamp, lerp, rng, isVideo } from './content.js';
+import { clipOf } from '../../v2/js/data.js';
+
+const PI = Math.PI, D = PI / 180;
+// ---- quaternions [x, y, z, w] ----
+const qm = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+const qa = (ax, ang) => { const s = Math.sin(ang / 2); return [ax[0] * s, ax[1] * s, ax[2] * s, Math.cos(ang / 2)]; };
+const qv = (q, v) => {
+  const [x, y, z, w] = q;
+  const tx = y * v[2] - z * v[1] + w * v[0], ty = z * v[0] - x * v[2] + w * v[1], tz = x * v[1] - y * v[0] + w * v[2];
+  return [v[0] + 2 * (y * tz - z * ty), v[1] + 2 * (z * tx - x * tz), v[2] + 2 * (x * ty - y * tx)];
+};
+const qn = q => { const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1; return [q[0] / l, q[1] / l, q[2] / l, q[3] / l]; };
+const qs = (a, b, t) => { const s = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -1 : 1; return qn([0, 1, 2, 3].map(i => a[i] * (1 - t) + b[i] * s * t)); };
+const qi = q => [-q[0], -q[1], -q[2], q[3]];
+// the turn that takes x, y, z to these three (orthonormal) ways
+function qb(x, y, z) {
+  const t = x[0] + y[1] + z[2];
+  if (t > 0) { const s = .5 / Math.sqrt(t + 1); return [(y[2] - z[1]) * s, (z[0] - x[2]) * s, (x[1] - y[0]) * s, .25 / s]; }
+  if (x[0] > y[1] && x[0] > z[2]) { const s = 2 * Math.sqrt(1 + x[0] - y[1] - z[2]); return [.25 * s, (y[0] + x[1]) / s, (z[0] + x[2]) / s, (y[2] - z[1]) / s]; }
+  if (y[1] > z[2]) { const s = 2 * Math.sqrt(1 + y[1] - x[0] - z[2]); return [(y[0] + x[1]) / s, .25 * s, (z[1] + y[2]) / s, (z[0] - x[2]) / s]; }
+  const s = 2 * Math.sqrt(1 + z[2] - x[0] - y[1]); return [(z[0] + x[2]) / s, (z[1] + y[2]) / s, .25 * s, (x[1] - y[0]) / s];
+}
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const mix3 = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
+const ID = [0, 0, 0, 1], X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
+// ---- easings ----
+const sm = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const quint = v => { v = clamp(v); return v * v * v * (v * (6 * v - 15) + 10); };
+const sept = v => { v = clamp(v); return v ** 4 * (35 - 84 * v + 70 * v * v - 20 * v ** 3); };
+const inout = v => { v = clamp(v); return v < .5 ? 4 * v * v * v : 1 - (-2 * v + 2) ** 3 / 2; };
+const ramp = e => e * e * e - e * e * e * e / 2;
+const endVel = e => { e = clamp(e); return -4 * e ** 3 + 7 * e ** 4 - 3 * e ** 5; };
+// quintic Hermite: from a with velocity v and acceleration c to b, at rest there
+const hq = (a, v, c, b, i) => { i = clamp(i); const i2 = i * i, i3 = i2 * i, i4 = i3 * i, i5 = i4 * i; return a * (1 - 10 * i3 + 15 * i4 - 6 * i5) + v * (i - 6 * i3 + 8 * i4 - 3 * i5) + c * (.5 * i2 - 1.5 * i3 + 1.5 * i4 - .5 * i5) + b * (10 * i3 - 15 * i4 + 6 * i5); };
+// cubic Hermite
+const hc = (p0, m0, p1, m1, i) => { const a = i * i, b = a * i; return (2 * b - 3 * a + 1) * p0 + (b - 2 * a + i) * m0 + (3 * a - 2 * b) * p1 + (b - a) * m1; };
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+// ---- the hero's sheets, as they come out of the ring ----
+const GOLD = PI * (3 - Math.sqrt(5)), NEAR = [.7, 1.2], OUT = 50 * D, I = .55;
+const Pw = .6, Pr = .35, Ci = (1.35 ** Pw) - Pr ** Pw;
+const wi = e => ((e + Pr) ** Pw - Pr ** Pw) / Ci;
+const Ti = e => (e * Ci + Pr ** Pw) ** (1 / Pw) - Pr;
+const Ei = e => e - 2 * (1 - Math.exp(-e / 2));
+const Di = e => { let a = 0, b = e + 2; for (let k = 0; k < 40; k++) { const m = (a + b) / 2; if (Ei(m) < e) a = m; else b = m; } return (a + b) / 2; };
+const ringTop = E - E / I;           // the depth of the ring's top: seen .55 times its size
+const seen = z => E / (E - z);       // how large a thing at depth z is seen
+
+// the paper: how a card bends and flutters with the way it moves through the air
+const PAPER = { full: 2400, bend: 1.1, flutter: .05, takes: 10, lets: 5, swing: 4 };
+function spring(x, v, goal, dt) {
+  const k = Math.abs(goal) > Math.abs(x) ? PAPER.takes : PAPER.lets;
+  const a = x - goal, o = v + k * a, s = Math.exp(-k * dt);
+  return [goal + (a + o * dt) * s, (v - k * o * dt) * s];
+}
+
+export function createDeck(stageEl, { open, still = false }) {
+  const view = stageEl.querySelector('.deck-view');
+  const canvas = document.createElement('canvas');
+  canvas.className = 'deck-gl';
+  const S = createStage(canvas, { still });
+  if (!S) return null;
+  view.querySelector('.deck')?.remove();
+  view.append(canvas);
+  view.classList.add('gl');
+
+  // ---- pictures ----
+  const picOf = (src, size = 's', moving = false) => {
+    const m = thumb(src, size);
+    if (!m) return { pic: null, aspect: .75 };
+    const vid = moving && isVideo(src) ? (clipOf(src) || src) : '';
+    const pic = vid ? S.picture(vid, true, m.video ? '' : m.url) : S.picture(m.url, m.video);
+    return { pic, aspect: m.w && m.h ? m.w / m.h : .75 };
+  };
+  let pool = [...COVERS, ...deal().filter(x => !COVERS.some(c => c.src === x.src))];
+  if (!pool.length) pool = [{ src: '', slug: '', title: '' }];
+  // the hero's sheets alternate covers and other pieces of the work
+  const heroPool = [];
+  for (let i = 0; i < Math.max(pool.length, COVERS.length * 2); i++) {
+    const it = i % 2 === 0 && COVERS.length ? COVERS[(i >> 1) % COVERS.length] : pool[(COVERS.length + (i >> 1)) % pool.length];
+    heroPool.push({ ...it, ...picOf(it.src, 's') });
+  }
+  const wallPool = pool.map(it => ({ ...it, ...picOf(it.src, 's') }));
+  // a project with no pictures yet gets cards with its name set on them
+  const titled = [];
+  function titleCards(w, n = 4) {
+    return Array.from({ length: n }, (_, j) => {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 512;
+      const card = { src: '', slug: w.slug, pic: S.drawn(cv, .75), aspect: .75 };
+      const draw = () => {
+        const g = cv.getContext('2d'), dark = j % 2 === 0;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.fillStyle = dark ? '#111113' : '#e9e9ec'; g.fillRect(0, 0, 512, 512);
+        g.setTransform(1, 0, 0, .75, 0, 0); // laid out on a 512 x 683 card
+        const fg = dark ? '#f5f5f7' : '#111113', font = getComputedStyle(document.body).fontFamily || 'sans-serif';
+        g.fillStyle = fg; g.textBaseline = 'alphabetic';
+        if (j % 4 < 2) {
+          let size = 120; g.font = `500 ${size}px ${font}`;
+          while (g.measureText(w.title).width > 432 && size > 30) { size -= 4; g.font = `500 ${size}px ${font}`; }
+          g.fillText(w.title, 40, 683 - 56);
+        } else {
+          let size = 300; g.font = `500 ${size}px ${font}`;
+          const ch = (w.title || '?').slice(0, 1);
+          g.fillText(ch, 40, 683 * .62);
+          g.font = `500 26px ${font}`; g.fillText(w.title, 40, 683 - 50);
+        }
+        g.globalAlpha = .55; g.font = `500 22px ${font}`;
+        g.fillText(w.year || '', 40, 64);
+        g.fillText(String(j + 1).padStart(2, '0') + ' / ' + String(n).padStart(2, '0'), 512 - 40 - g.measureText('00 / 00').width, 64);
+        g.globalAlpha = 1;
+        card.pic.paint();
+      };
+      draw(); titled.push(draw);
+      return card;
+    });
+  }
+  document.fonts?.ready.then(() => titled.forEach(d => d()));
+  const ringPics = WORK.map(w => w.pics.length ? w.pics.map(src => ({ src, slug: w.slug, ...picOf(src, 'l', true) })) : titleCards(w));
+  const stackPool = (COVERS.length ? COVERS : pool).slice(0, 9).map(it => ({ ...it, ...picOf(it.src, 'l') }));
+
+  // ---- the frame ----
+  let W = innerWidth, H = innerHeight, small = W < 700, vi = 1, R = 200, A = 70, M = 325;
+  let box = [0, 0, W * .49, H], field = [W * .44, 0, W, H];
+  function measureField() {
+    const f = stageEl.querySelector('.fields');
+    if (f && f.offsetWidth) { const r = f.getBoundingClientRect(), s = stageEl.getBoundingClientRect(); field = [r.left - s.left, r.top - s.top, r.right - s.left, r.bottom - s.top]; }
+    else field = small ? [0, H * .4, W, H] : [W * .44, 0, W, H];
+  }
+
+  // ======== the hero ========
+  const rails = new Map();
+  function rail(n) {
+    let r = rails.get(n);
+    if (r) return r;
+    const rnd = rng(Math.imul(n + 1, 2654435761) >>> 0);
+    const it = heroPool[n % heroPool.length];
+    const phi = n * GOLD + (rnd() * 2 - 1) * .1;
+    const near = lerp(NEAR[0], NEAR[1], rnd());
+    const asp = it.aspect, h = (asp >= 1 ? M / asp : M) / 2;
+    const w = asp >= 1 ? M : M * asp;
+    const Rw = R / I, Aw = A / I;
+    const from = -h - .1 * Aw, off = Aw * (PI - OUT) + h;
+    const ex = tubeAt(off, Rw, Aw);
+    const zExit = ringTop - Aw + ex.h;
+    const edge = Math.min(W / 2 / Math.max(1e-9, Math.abs(Math.cos(phi))), H / 2 / Math.max(1e-9, Math.abs(Math.sin(phi))));
+    const exit = edge + M * near * .8;
+    const reach = Math.hypot(W, H) / 2 + M * NEAR[1] * .8;
+    const len = I * (off - from);
+    const heading = [Math.cos(phi), Math.sin(phi)];
+    const side = [-heading[1], heading[0], 0];
+    // as it leaves the tube: its picture's top outward, leaning out with the tube's outer side
+    const roll = phi - PI / 2;
+    const leaves = qm(qa(side, PI / 2 - OUT), qa(Z, roll));
+    // its own way of tumbling once it is free
+    const t1 = rnd() * PI * 2, ax1 = [Math.cos(t1), Math.sin(t1), 0];
+    r = {
+      n, it, phi, near, w, h: h * 2, Rw, Aw, from, off, rho: ex.rho, z: zExit, exit, reach, heading, roll, leaves,
+      freeAt: Di(10 * Ti(len / reach)), life: Di(10 * Ti((len + exit - ex.rho * seen(zExit)) / reach)),
+      tumble: { ax1, rate: (rnd() < .5 ? -1 : 1) * (.35 + rnd() * .8), wob: .12 + rnd() * .2, ph: rnd() * 6.28, spin: (rnd() - .5) * .9, sx: (rnd() - .5) * 2, sy: (rnd() - .5) * 2 },
+      phase: rnd() * PI * 2
+    };
+    rails.set(n, r);
+    return r;
+  }
+  function tubeAt(s, Rw, Aw) {
+    if (s < 0) return { rho: Rw - Aw, h: s, along: 0, up: 1 };
+    const room = Aw * (PI - OUT), t = PI - Math.min(s, room) / Aw, past = Math.max(0, s - room);
+    return { rho: Rw + Aw * Math.cos(t) + past * Math.sin(t), h: Aw * Math.sin(t) - past * Math.cos(t) };
+  }
+  // where a sheet is, tau seconds after it was born
+  function sheetAt(r, tau) {
+    const dist = r.reach * wi(Ei(clamp(tau, 0, r.life)) / 10);
+    const a0 = I * (r.off - r.from), s = r.from + dist / I;
+    let rho, u, wrapped = tau < r.freeAt;
+    if (wrapped) { const e = tubeAt(s, r.Rw, r.Aw); rho = e.rho; u = ringTop - r.Aw + e.h; }
+    else {
+      const left = r.exit - r.rho * seen(r.z), i = clamp((dist - a0) / left);
+      const lE = r.exit / r.near, dE = E - E / r.near, f = Math.hypot(lE - r.rho, dE - r.z);
+      rho = hc(r.rho, Math.sin(OUT) * f, lE, lE - r.rho, i);
+      u = hc(r.z, -Math.cos(OUT) * f, dE, dE - r.z, i);
+    }
+    return { rho, u, s, wrapped, toward: wrapped ? 0 : sm(r.freeAt, r.freeAt + .4, tau) };
+  }
+  const hero = { time: 0, clock: 0, next: 0, idx: 0, sheets: [], count: 22, every: 1 };
+  function heroReset() {
+    rails.clear();
+    let life = 0; for (let k = 0; k < 64; k++) life += rail(k).life;
+    hero.every = life / 64 / hero.count;
+    rails.clear();
+  }
+  function heroStep(dt, pace) {
+    const k = 1 + 5 * (1 - sm(0, 2.5, hero.clock));
+    const step = dt * pace;
+    hero.time += step * k; hero.clock += step;
+    while (hero.time >= hero.next) {
+      hero.sheets.push({ n: hero.idx++, born: hero.next, off: [0, 0], ov: [0, 0], felt: [0, 0], thrown: 0, curl: PI / 2 });
+      hero.next += hero.next < 2.6 ? hero.every / 1.8 : hero.every;
+    }
+    hero.sheets = hero.sheets.filter(s => hero.time - s.born < rail(s.n).life);
+  }
+  // the pointer pushes the sheets it passes
+  const ptr = { x: -1e4, y: -1e4, vx: 0, vy: 0, active: false, trail: [], last: 0 };
+  function push(dt) {
+    if (!(dt > 0)) return;
+    const rad = Math.max(190, .42 * Math.min(W, H)), ring = R + A, w0 = 2 * PI / 1.15;
+    for (const s of hero.sheets) {
+      const r = rail(s.n), at = sheetAt(r, hero.time - s.born), m = seen(at.u);
+      const cx = W / 2 + at.rho * m * r.heading[0] + s.off[0], cy = H / 2 - at.rho * m * r.heading[1] + s.off[1];
+      let fx = 0, fy = 0;
+      if (ptr.active) {
+        const dx = cx - ptr.x, dy = cy - ptr.y, d = Math.hypot(dx, dy);
+        if (d < rad) {
+          const o = (1 - (d / rad) ** 2) ** 2, sp = Math.hypot(ptr.vx, ptr.vy), c = Math.min(sp, 2000);
+          const ux = d > .001 ? dx / d : 0, uy = d > .001 ? dy / d : 0, k = sp > 0 ? c / sp * 4.8 : 0;
+          const feel = .08 + .92 * sm(.35 * ring, 1.45 * ring, at.rho * m);
+          fx = o * (ux * (1950 + 4.4 * c) + ptr.vx * k) * feel; fy = o * (uy * (1950 + 4.4 * c) + ptr.vy * k) * feel;
+        }
+      }
+      const e = 1 - Math.exp(-dt * 8);
+      s.felt[0] += (fx - s.felt[0]) * e; s.felt[1] += (fy - s.felt[1]) * e;
+      for (let j = 0; j < 2; j++) {
+        const v = (s.ov[j] + (s.felt[j] - w0 * w0 * s.off[j]) * dt) / (1 + 2 * .56 * w0 * dt);
+        s.ov[j] = clamp(v, -1e5, 1e5); s.off[j] += s.ov[j] * dt;
+      }
+      const sp = Math.hypot(...s.ov), shake = sm(0, 520, Math.hypot(sp, .6 * w0 * Math.hypot(...s.off))) * sm(0, .6, hero.time - s.born - r.freeAt);
+      s.thrown += (shake - s.thrown) * (1 - Math.exp(-dt * (shake > s.thrown ? 6 : 2.5)));
+      if (sp > 70) s.curl += Math.atan(Math.tan(Math.atan2(-s.ov[1], s.ov[0]) - r.roll - s.curl)) * (1 - Math.exp(-dt * 3));
+    }
+  }
+  function sheetPose(s) {
+    const r = rail(s.n), tau = hero.time - s.born, at = sheetAt(r, tau), m = seen(at.u);
+    const pushed = [s.off[0] / m, -s.off[1] / m];
+    const pos = [at.rho * r.heading[0] + pushed[0], at.rho * r.heading[1] + pushed[1], at.u];
+    const base = { key: 'h' + s.n, pic: r.it.pic, slug: r.it.slug, w: r.w, h: r.h, corner: .03, alpha: 1, shade: .35 };
+    const tube = { toward: at.toward, along: at.s, roll: r.roll, heading: r.heading, pushed };
+    if (at.wrapped) return { ...base, at: pos, q: r.leaves, bend: 0, axis: 0, flutter: 0, phase: r.phase + hero.time * 9, tube };
+    // free: it tumbles slowly through the air, pressed into a curve as it meets it
+    const c = clamp((tau - r.freeAt) / Math.max(.01, r.life - r.freeAt)), tb = r.tumble;
+    const a1 = tb.rate * c + tb.wob * Math.sin(2 * PI * 1.3 * c + tb.ph);
+    const q = qm(r.leaves, qm(qa(tb.ax1, a1), qa(Z, tb.spin * c)));
+    const press = Math.sin(2 * a1 + tb.ph) * Math.min(1, c * 4);
+    const slip = 38 * vi * sm(0, .5, c);
+    pos[0] += tb.sx * slip / m * Math.sin(PI * c); pos[1] += tb.sy * slip / m * Math.sin(PI * c);
+    return { ...base, at: pos, q, bend: .45 * press * (1 - s.thrown) + 1.5 * s.thrown, axis: s.curl, flutter: .03 + .015 * Math.abs(Math.sin(a1)) + .05 * s.thrown, phase: r.phase + hero.time * 9, tube };
+  }
+
+  // ======== the wall ========
+  const WALL = { lens: 2, twist: 35 * D, tilt: 53 * D, roll: -6 * D, size: .3, shape: Math.SQRT1_2, gap: .14, corner: .05, slide: 240 };
+  const wallTurn = qm(qa(Z, WALL.roll), qm(qa(X, -WALL.tilt), qa(Z, WALL.twist)));
+  const wallMid = [0, 0, E - WALL.lens * E];
+  let wall = null;
+  function buildWall() {
+    const bw = box[2] - box[0], bh = box[3] - box[1];
+    const size = WALL.size * Math.sqrt(bw * bh), pitch = size * WALL.shape * (1 + WALL.gap), rise = size + size * WALL.shape * WALL.gap;
+    const nrm = qv(wallTurn, Z), ux = qv(wallTurn, X), uy = qv(wallTurn, Y), f = WALL.lens * E;
+    // the box's corners seen on the wall's plane
+    const onPlane = (sx, sy) => {
+      const d = [sx / f, -sy / f, -1], o = [0, 0, E];
+      const t = dot(nrm, add(wallMid, o, -1)) / dot(nrm, d);
+      const p = add(add(o, d, t), wallMid, -1);
+      return [dot(p, ux), dot(p, uy)];
+    };
+    const poly = [[-bw / 2, -bh / 2], [bw / 2, -bh / 2], [bw / 2, bh / 2], [-bw / 2, bh / 2]].map(([x, y]) => onPlane(x, y));
+    const ys = poly.map(p => p[1]);
+    const across = y => {
+      let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i < 4; i++) {
+        const [ax, ay] = poly[i], [bx, by] = poly[(i + 1) % 4];
+        if ((ay - y) * (by - y) > 0 || ay === by) continue;
+        const x = ax + (y - ay) / (by - ay) * (bx - ax); lo = Math.min(lo, x); hi = Math.max(hi, x);
+      }
+      return lo <= hi ? [lo, hi] : null;
+    };
+    const rows = [], slots = [];
+    for (let r = Math.ceil((Math.min(...ys) - size / 2) / rise); r * rise < Math.max(...ys) + size / 2; r++) {
+      const y = r * rise; let lo = Infinity, hi = -Infinity;
+      for (const yy of [y - size / 2, y, y + size / 2]) { const s = across(yy); if (s) { lo = Math.min(lo, s[0]); hi = Math.max(hi, s[1]); } }
+      for (const [x, py] of poly) if (Math.abs(py - y) <= size / 2) { lo = Math.min(lo, x); hi = Math.max(hi, x); }
+      if (lo > hi) continue;
+      const count = Math.ceil((hi - lo + 2 * pitch) / pitch), row = rows.length;
+      rows.push({ r, middle: (lo + hi) / 2, length: count * pitch, count, way: ((r % 2) + 2) % 2 ? -1 : 1 });
+      for (let k = 0; k < count; k++) slots.push({ row, k, item: wallPool[(Math.imul(r + 101, 7) + k * 3 + 1000) % wallPool.length] });
+    }
+    wall = { size, pitch, rise, rows, slots, w: size * WALL.shape, h: size };
+  }
+  function slotAt(i, slide) {
+    const sl = wall.slots[i], row = wall.rows[sl.row];
+    const v = sl.k * wall.pitch + row.way * WALL.slide * slide, L = row.length;
+    const x = row.middle + (((v + L / 2) % L) + L) % L - L / 2;
+    return add(wallMid, qv(wallTurn, [x, row.r * wall.rise, 0]));
+  }
+  const wallPose = (i, slide) => ({ at: slotAt(i, slide), q: wallTurn, w: wall.w, h: wall.h, corner: WALL.corner });
+  // is a slot inside the box, seen through the landed lens
+  function slotSeen(i, slide) {
+    const p = slotAt(i, slide), cam = wallCam(1), s = S.project(p, cam);
+    const pad = wall.size * .6;
+    return s[0] > box[0] - pad && s[0] < box[2] + pad && s[1] > box[1] - pad && s[1] < box[3] + pad;
+  }
+  const boxMiddle = () => [(box[0] + box[2]) / 2 - W / 2, (box[1] + box[3]) / 2 - H / 2];
+  const wallCam = t => { const m = boxMiddle(); return { zoom: 1 + (WALL.lens - 1) * t, x: m[0] * t, y: m[1] * t }; };
+
+  // ======== the carousel the sheets gather into ========
+  const HERO = { freeze: [0, .04], lens: [0, .2], carousel: [.04, .34], land: [.42, .94], fly: .16, mask: [.7, .97] };
+  const LETS = HERO.land[1] - HERO.fly;
+  const GATHER = { turns: .5, comes: .13, still: .01, slides: 8, ramp: .2 };
+  let gather = null;
+  function buildGather() {
+    const u = Math.max(2, wall.slots.filter((_, i) => slotSeen(i, 0)).length);
+    const radius = Math.min(.4 * W, .32 * H, E / 2.6);
+    const axis = qv(qa(X, 22 * D), Y), front = qv(qa(X, 22 * D), Z), side = X;
+    const t = 2 * PI / u, [n0, n1] = HERO.carousel, a = n1;
+    const o = (LETS - a) / (u - 1 + GATHER.slides), s = GATHER.slides * o, c = a + s, l = t / o;
+    const r0 = GATHER.ramp * (n1 - n0), d = 2 * PI * GATHER.turns / (n1 - n0 - r0 / 2);
+    const turn = e => {
+      if (e <= n0) return 0;
+      if (e <= n0 + r0) return d * r0 * ramp((e - n0) / r0);
+      let v = d * (r0 / 2 + Math.min(e, n1) - n0 - r0);
+      if (e <= n1) return v;
+      v += d * (Math.min(e, c) - n1) + (l - d) * s * ramp(Math.min(1, (e - n1) / s));
+      if (e <= c) return v;
+      v += l * (Math.min(e, LETS) - c);
+      if (e <= LETS) return v;
+      const i = Math.min(1, (e - LETS) / s);
+      return v + l * s * (i - ramp(i));
+    };
+    const pace = e => (turn(e + 1e-5) - turn(e - 1e-5)) / 2e-5;
+    const times = Array.from({ length: u }, (_, i) => n0 + GATHER.still + (n1 - GATHER.comes - n0 - GATHER.still) * i / Math.max(1, u - 1));
+    // which card leaves when: the one at the gate (the carousel's right side) as its turn comes
+    const gate = Math.round((PI / 2 - turn(c)) / t);
+    const slides = Array(u), lets = Array(u), order = [];
+    for (let k = 0; k < u; k++) { const j = ((gate - k) % u + u) % u; slides[j] = a + k * o; lets[j] = c + k * o; order.push(j); }
+    gather = { u, radius, axis, front, side, t, turn, pace, times, slides, lets, order, fin: .5 * radius, lands: Array(u).fill(-1), src: [], key: [] };
+    // the wall's slots, nearest the gate first, for the cards in the order they leave
+    const gateAt = S.project(add(ringPos(gather, gate * t + turn(c), .75 * radius), [0, 0, 0]), { zoom: 1, x: 0, y: 0 });
+    const seenSlots = wall.slots.map((_, i) => i).filter(i => slotSeen(i, 0));
+    const camL = wallCam(1);
+    seenSlots.sort((p, q) => { const a1 = S.project(slotAt(p, 0), camL), b1 = S.project(slotAt(q, 0), camL); return Math.hypot(a1[0] - gateAt[0], a1[1] - gateAt[1]) - Math.hypot(b1[0] - gateAt[0], b1[1] - gateAt[1]); });
+    order.forEach((j, k) => { gather.lands[j] = seenSlots[k] ?? -1; });
+    gather.rest = wall.slots.map((_, i) => i).filter(i => !gather.lands.includes(i));
+  }
+  const ringDir = (g, ang) => add(g.front.map(v => v * Math.cos(ang)), g.side.map(v => v * Math.sin(ang)));
+  const ringPos = (g, ang, out, up = 0) => add(ringDir(g, ang).map(v => v * out), g.axis, up);
+  const finQ = (g, ang) => { const r = ringDir(g, ang); return qb(r, g.axis, cross(r, g.axis)); };
+  // the cards that come to the carousel: the sheets as they stopped, then more from just past the frame
+  function cast() {
+    const g = gather, live = hero.sheets.filter(s => { const r = rail(s.n), a = sheetAt(r, hero.time - s.born); return !a.wrapped || a.s + r.h / 2 > 0; }).sort((a, b) => a.n - b.n);
+    g.src = []; g.key = [];
+    for (let j = 0; j < g.u; j++) {
+      const s = live[j];
+      if (s) { g.src.push(sheetPose(s)); g.key.push('h' + s.n); continue; }
+      const it = heroPool[(hero.idx + j) % heroPool.length];
+      const ang = j * g.t + g.turn(g.times[j] + GATHER.comes);
+      const dir = ringDir(g, ang), sx = dir[0], sy = dir[1] || 1e-3, l = Math.hypot(sx, sy) || 1;
+      const edge = Math.min(W / 2 / Math.max(1e-6, Math.abs(sx / l)), H / 2 / Math.max(1e-6, Math.abs(sy / l))) + M * .9;
+      const w = it.aspect >= 1 ? M : M * it.aspect, h = it.aspect >= 1 ? M / it.aspect : M;
+      g.src.push({ key: 'd' + j, pic: it.pic, slug: it.slug, at: [sx / l * edge, sy / l * edge, 0], q: qm(qa(Z, Math.atan2(sy, sx) - PI / 2), qa(X, -.4)), w, h, bend: .2, axis: 0, flutter: .03, phase: j, corner: .03, alpha: 1 });
+      g.key.push('d' + j);
+    }
+  }
+  let castAt = -1;
+  // a card of the carousel, as it is at progress p
+  function carouselCard(j, p) {
+    const g = gather, src = g.src[j], fin = g.fin, asp = src.w / src.h;
+    const finDims = { w: fin, h: fin / Math.max(.4, asp) };
+    const slotAng = p2 => j * g.t + g.turn(p2);
+    const card = { key: g.key[j], pic: src.pic, slug: src.slug, alpha: 1, corner: .04, flutter: 0, phase: src.phase || 0 };
+    const set = g.times[j], seat = set + GATHER.comes;
+    if (p <= set) return { ...src, key: card.key };
+    if (p < seat) {
+      const i = (p - set) / GATHER.comes;
+      // round the carousel's axis from where it was to its place, arriving at the carousel's own pace
+      const rel = add(src.at, [0, 0, 0]);
+      const a0r = Math.atan2(dot(rel, g.side), dot(rel, g.front));
+      const out0 = Math.hypot(dot(rel, g.side), dot(rel, g.front)), up0 = dot(rel, g.axis);
+      const aSeat = slotAng(seat), a0 = a0r + 2 * PI * Math.round((aSeat - a0r) / (2 * PI));
+      const ang = a0 + (aSeat - a0) * quint(i) + g.pace(seat) * GATHER.comes * endVel(i);
+      const pos = ringPos(g, ang, lerp(out0, .75 * g.radius, sept(i)), lerp(up0, 0, sept(i)));
+      const tube = src.tube && src.tube.toward < 1 ? { ...src.tube, toward: lerp(src.tube.toward, 1, sept(i)) } : null;
+      return { ...card, at: pos, q: qs(src.q, finQ(g, ang), sept(i)), w: lerp(src.w, finDims.w, sept(i)), h: lerp(src.h, finDims.h, sept(i)), bend: lerp(src.bend || 0, 0, i), axis: src.axis || 0, tube };
+    }
+    const sl = g.slides[j], lt = g.lets[j], ang = slotAng(Math.min(p, lt));
+    if (p <= sl || g.lands[j] < 0) return { ...card, at: ringPos(g, ang, .75 * g.radius), q: finQ(g, ang), ...finDims, bend: 0, axis: 0 };
+    const rim = g.radius + fin / 2 + 14;
+    if (p < lt) {
+      const k = quint((p - sl) / (lt - sl));
+      return { ...card, at: ringPos(g, ang, lerp(.75 * g.radius, rim, k)), q: finQ(g, ang), ...finDims, bend: 0, axis: 0 };
+    }
+    // thrown onto the wall
+    const r = clamp((p - lt) / HERO.fly);
+    const to = wallPose(g.lands[j], 0);
+    if (r >= 1) return { ...card, ...to, bend: 0, axis: 0 };
+    const p0 = ringPos(g, ang, rim), dir = ringDir(g, ang), tang = cross(g.axis, dir);
+    const v0 = tang.map(v => v * rim * g.pace(lt) * HERO.fly);
+    const curve = dir.map(v => -v * rim * (g.pace(lt) * HERO.fly) ** 2);
+    const f = landing(p0, v0, curve, finQ(g, ang), to, r, j);
+    return { ...card, at: f.at, q: f.q, w: lerp(finDims.w, to.w, sept(r / .65)), h: lerp(finDims.h, to.h, sept(r / .65)), corner: lerp(.04, to.corner, f.over), bend: 0, axis: 0 };
+  }
+  // a sheet thrown onto a surface: it travels to its place, sinks onto it, and sways as it settles
+  const FALL = { lies: .55, left: .3, over: .65, sway: 6 * D, swings: 1.2, drift: .04 };
+  function landing(p0, v0, c0, q0, to, r, seed) {
+    const ux = qv(to.q, X), uy = qv(to.q, Y), uz = qv(to.q, Z);
+    const loc = v => [dot(v, ux), dot(v, uy), dot(v, uz)];
+    const p = loc(add(p0, to.at, -1)), h = loc(v0), c = loc(c0);
+    const y = r / FALL.over, Sv = FALL.over;
+    const C = [0, 1].map(e => hq(p[e], h[e] * Sv, c[e] * Sv * Sv, 0, y));
+    const w = FALL.lies, top = p[2] * FALL.left, down = -top / (1 - w);
+    const Dz = r < w ? hq(p[2], h[2] * w, c[2] * w * w, top, r / w) + down * w * endVel(r / w) : hq(top, down * (1 - w), 0, 0, (r - w) / (1 - w));
+    const size = to.h;
+    const sway = sept((r - w) / .3) * (1 - sept((r - 1 + .25) / .25));
+    const Mv = 2 * PI * FALL.swings * r + 2.4 * seed;
+    const N = Math.atan2(-p[1], -p[0]), P = [-Math.sin(N), Math.cos(N)];
+    const F = FALL.drift * size * sway * Math.sin(Mv);
+    const at = add(add(add(to.at, ux, C[0] + P[0] * F), uy, C[1] + P[1] * F), uz, Dz);
+    const travel = add(ux.map(v => v * Math.cos(N)), uy.map(v => v * Math.sin(N)));
+    const swayQ = qa(travel, FALL.sway * sway * Math.cos(Mv));
+    return { at, q: qm(swayQ, qs(q0, to.q, sept(r / FALL.lies))), over: sept(r / FALL.over) };
+  }
+
+  // ======== the projects' carousels ========
+  const RING = { count: 12, fill: .7, wide: .94, high: .9, tip: 12 * D, roll: 8 * D, round: 16, B: 1000 };
+  const ringTurn = qm(qa(Z, RING.roll), qa(X, RING.tip));
+  const ringCard = RING.fill * 2 * PI * RING.B / RING.count;
+  let ringBack = 3000;
+  function fitRing() {
+    // how far back the ring sits so it fills the field
+    const fw = (field[2] - field[0]) * RING.wide / 2, fh = (field[3] - field[1]) * RING.high / 2;
+    const fits = d => {
+      for (let o = 0; o < 48; o++) {
+        const s = 2 * PI * o / 48, q = qm(ringTurn, qa(Y, s)), at = add(qv(ringTurn, [RING.B * Math.sin(s), 0, RING.B * Math.cos(s)]), [0, 0, -d]);
+        for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          const c = add(at, qv(q, [x * ringCard / 2, y * ringCard * .68, 0])), w = E - c[2];
+          if (w <= 0) return false;
+          if (Math.abs(E * c[0] / w) > fw || Math.abs(E * c[1] / w) > fh) return false;
+        }
+      }
+      return true;
+    };
+    let a = 200, b = 40000;
+    for (let k = 0; k < 40; k++) { const m = (a + b) / 2; if (fits(m)) b = m; else a = m; }
+    ringBack = b;
+  }
+  const fieldMiddle = () => [(field[0] + field[2]) / 2 - W / 2, (field[1] + field[3]) / 2 - H / 2];
+  function ringPose(j, time, extra = 0) {
+    const s = 2 * PI * (j / RING.count + time / RING.round) + extra;
+    return { at: add(qv(ringTurn, [RING.B * Math.sin(s), 0, RING.B * Math.cos(s)]), [0, 0, -ringBack]), q: qm(ringTurn, qa(Y, s)), bend: -ringCard / RING.B, axis: 0 };
+  }
+  const ringItem = (k, j) => { const pics = ringPics[clamp(k, 0, ringPics.length - 1)] || [{ pic: null, aspect: .75 }]; return pics[j % pics.length]; };
+
+  // ======== the paper ========
+  const air = new Map();
+  function paper(c, dt) {
+    let s = air.get(c.key);
+    if (!s) { s = { at: c.at, bend: 0, bends: 0, flutter: 0, flutters: 0, axis: 0, phase: Math.random() * 6.28 }; air.set(c.key, s); }
+    if (dt > 0) {
+      const v = [(c.at[0] - s.at[0]) / dt, (c.at[1] - s.at[1]) / dt, (c.at[2] - s.at[2]) / dt];
+      const sp = Math.hypot(...v);
+      if (sp < 40000) {
+        const n = dot(v, qv(c.q, Z)), l = dot(v, qv(c.q, X)), u = dot(v, qv(c.q, Y));
+        const bendTo = Math.tanh(-n / PAPER.full) * PAPER.bend, flTo = Math.tanh(sp / PAPER.full) * PAPER.flutter;
+        const ax = Math.hypot(l, u) > .3 * Math.abs(n) && sp > 1 ? Math.atan2(u, l) : s.axis;
+        [s.bend, s.bends] = spring(s.bend, s.bends, bendTo, dt);
+        [s.flutter, s.flutters] = spring(s.flutter, s.flutters, flTo, dt);
+        s.axis += Math.atan(Math.tan(ax - s.axis)) * (1 - Math.exp(-dt * PAPER.swing));
+        s.phase += dt * (6 + 12 * Math.min(1, sp / PAPER.full));
+      }
+      s.at = c.at; s.seen = frameNo;
+    }
+    // the card's own bend and the air's, laid together: the stronger line wins
+    const b1 = c.bend || 0, a1 = c.axis || 0, b2 = s.bend, a2 = s.axis;
+    const [o1, s1, o2, s2] = [Math.cos(a1), Math.sin(a1), Math.cos(a2), Math.sin(a2)];
+    const dd = b1 * o1 * o1 + b2 * o2 * o2, ff = b1 * s1 * s1 + b2 * s2 * s2, pp = b1 * o1 * s1 + b2 * o2 * s2;
+    const at = th => b1 * Math.cos(th - a1) ** 2 + b2 * Math.cos(th - a2) ** 2;
+    let axis = Math.atan2(2 * pp, dd - ff) / 2;
+    if (Math.abs(at(axis + PI / 2)) > Math.abs(at(axis))) axis += PI / 2;
+    const fc = (c.flutter || 0) * Math.cos(c.phase || 0) + s.flutter * Math.cos(s.phase), fs = (c.flutter || 0) * Math.sin(c.phase || 0) + s.flutter * Math.sin(s.phase);
+    return { ...c, bend: Math.abs(b1) + Math.abs(b2) < 1e-6 ? 0 : at(axis), axis, flutter: Math.hypot(fc, fs), phase: fc || fs ? Math.atan2(fs, fc) : s.phase };
+  }
+  let frameNo = 0;
+
+  // ======== layout ========
+  function layout() {
+    W = stageEl.clientWidth || innerWidth; H = stageEl.clientHeight || innerHeight; small = W < 700;
+    S.resize(W, H);
+    vi = clamp(Math.min(W, H) / 900, .55, 1.15); M = 325 * vi;
+    R = clamp(.312 * Math.min(W, H), 110, 350); A = clamp(.11 * Math.min(W, H), 39, 125);
+    hero.count = small ? 11 : 16;
+    box = small ? [0, 0, W, H * .5] : [0, 0, W * .49, H];
+    measureField();
+    heroReset();
+    buildWall(); buildGather(); fitRing();
+    castAt = -1;
+  }
+
+  // ======== the frame ========
+  let T0 = 0, last = { cards: [], cam: { zoom: 1, x: 0, y: 0 } }, loadT = 0;
+  function update(T, time, dt, tl) {
+    frameNo++;
+    if (!still) loadT += dt;
+    const p = clamp(T / tl.hero);
+    const st = { cam: { zoom: 1, x: 0, y: 0 }, cards: [], clip: null };
+    const appearIn = still ? 1 : 1 - (1 - clamp(loadT / 1.1)) ** 3;
+    // the hero runs in time until you scroll, then holds still
+    const pace = 1 - sm(HERO.freeze[0], HERO.freeze[1], p);
+    if (still && hero.time < 14) { while (hero.time < 14) { heroStep(.1, 1); } }
+    else if (pace > 0) { heroStep(Math.min(dt, .1), pace); for (let k = dt; k > 1e-9; k -= 1 / 120) push(Math.min(1 / 120, k)); }
+    const fx = { ringPx: { R, a: A }, ring: { R: R / I, a: A / I, z: ringTop }, centre: [W / 2, H / 2], appear: 0, prism: 0, edges: 0, wake: [], nose: [ptr.x, ptr.y] };
+    const g = sm(HERO.freeze[1], HERO.carousel[0] + .1, p), s = sm(HERO.land[0], HERO.land[1], p);
+    fx.appear = appearIn * (1 - sm(HERO.lens[0], HERO.lens[1], p));
+    fx.prism = appearIn * (1 - (1 - .45) * g) * (1 - s);
+    fx.edges = 1 - (1 - .35) * s;
+
+    const OV = tl.over, Lr = tl.list, Br = tl.brands;
+    if (T < tl.over.start) {
+      if (p < HERO.freeze[1] && !(still && p > 0)) {
+        castAt = -1;
+        for (const sh of hero.sheets) st.cards.push(sheetPose(sh));
+      } else {
+        if (castAt < 0) { cast(); castAt = 1; }
+        const land = inout((p - HERO.land[0]) / (HERO.land[1] - HERO.land[0]));
+        st.cam = wallCam(land);
+        const slide = slideAt(T, tl);
+        const maskK = inout((p - HERO.mask[0]) / (HERO.mask[1] - HERO.mask[0]));
+        const clip = p > HERO.carousel[1] ? [lerp(0, box[0], maskK), lerp(0, box[1], maskK), lerp(W, box[2], maskK), lerp(H, box[3], maskK)] : null;
+        for (let j = 0; j < gather.u; j++) {
+          const c = carouselCard(j, Math.min(p, 1));
+          if (p >= 1 && gather.lands[j] >= 0) Object.assign(c, wallPose(gather.lands[j], slide));
+          c.box = clip; st.cards.push(c);
+        }
+        if (p > HERO.mask[0]) for (const i of gather.rest) {
+          const it = wall.slots[i].item;
+          st.cards.push({ key: 'w' + i, pic: it.pic, slug: it.slug, ...wallPose(i, slide), alpha: sm(HERO.mask[0], HERO.mask[1], p), box: clip, bend: 0 });
+        }
+      }
+    } else if (T < OV.end) {
+      // ---- over: the wall's cards peel away, twelve fly into the first project's ring ----
+      overFrame(T, time, tl, st);
+    } else if (T < Br.start - .45) {
+      listFrame(T, time, tl, st);
+    } else if (T < Br.end + .3) {
+      brandsFrame(T, time, tl, st);
+    }
+    if (T >= tl.over.start) { fx.appear = 0; fx.prism = 0; fx.edges = T < Br.end + .3 ? .35 : 0; }
+
+    // ---- the paper, then far to near ----
+    const cam = st.cam;
+    let cards = st.cards.filter(c => c.alpha > .003).map(c => paper(c, still ? 0 : dt));
+    cards.sort((a, b) => (b.order ?? 0) - (a.order ?? 0) || a.at[2] - b.at[2]);
+    if (frameNo % 120 === 0) for (const [k, v] of air) if (frameNo - (v.seen || 0) > 240) air.delete(k);
+    // the pointer's trail
+    const now = performance.now();
+    ptr.trail = ptr.trail.filter(t => now - t.t < 350);
+    fx.wake = ptr.trail.slice(-8).map(t => { const k = Math.exp(-(now - t.t) / 160); return { x: t.x, y: t.y, vx: t.vx * k, vy: t.vy * k }; });
+    if (T > tl.hero * HERO.lens[1] && T < tl.over.start) fx.wake = fx.wake.map(w => ({ ...w, vx: w.vx * .5, vy: w.vy * .5 }));
+    const quiet = !cards.length && fx.appear <= 0 && fx.prism <= 0;
+    if (!(quiet && last.quiet)) S.draw(cards, cam, fx);
+    last = { cards, cam, quiet };
+  }
+  function slideAt(T, tl) {
+    // the rows slide while the startups copy is up, easing in and out
+    const a = tl.hero * HERO.land[1], b = tl.over.start, v = clamp((T - a) / (b - a));
+    const t0 = .15, r = e => t0 * (e ** 3 - e ** 4 / 2);
+    const x = r(Math.min(v, t0) / t0) + Math.max(0, Math.min(v, .85) - t0) + (v > .85 ? t0 / 2 - r((1 - v) / t0) : 0);
+    return v >= 1 ? 1 : x / .85;
+  }
+
+  // ---- over ----
+  let overPick = null;
+  function pickRing(slide) {
+    // the twelve wall cards nearest the ring's place, for the ring's twelve cards
+    const cam = wallCam(1), target = [W / 2 + fieldMiddle()[0], H / 2 + fieldMiddle()[1]];
+    const shown = wall.slots.map((_, i) => i).filter(i => slotSeen(i, slide));
+    shown.sort((a, b) => { const pa = S.project(slotAt(a, slide), cam), pb = S.project(slotAt(b, slide), cam); return Math.hypot(pa[0] - target[0], pa[1] - target[1]) - Math.hypot(pb[0] - target[0], pb[1] - target[1]); });
+    return shown;
+  }
+  function overFrame(T, time, tl, st) {
+    const q = clamp((T - tl.over.start) / (tl.over.end - tl.over.start));
+    const slide = 1;
+    if (castAt < 0) { cast(); castAt = 1; }
+    if (!overPick || overPick.w !== wall) overPick = { w: wall, order: pickRing(slide) };
+    const order = overPick.order;
+    // the frame opens, the lens comes back, and the camera turns to the field
+    const open = inout(q / .4), lensK = inout(q / .7);
+    const fm = fieldMiddle(), bm = boxMiddle();
+    st.cam = { zoom: lerp(WALL.lens, 1, lensK), x: lerp(bm[0], fm[0], inout((q - .2) / .6)), y: lerp(bm[1], fm[1], inout((q - .2) / .6)) };
+    const clip = open < 1 ? [lerp(box[0], 0, open), lerp(box[1], 0, open), lerp(box[2], W, open), lerp(box[3], H, open)] : null;
+    const landed = new Map(gather.lands.map((s, j) => [s, j]));
+    const chosen = new Set(order.slice(0, RING.count));
+    order.forEach((slot, rank) => {
+      const home = wallPose(slot, slide);
+      const j = landed.get(slot), item = j !== undefined ? gather.src[j] : wall.slots[slot].item;
+      const pic = item.pic, slug = item.slug;
+      if (rank < RING.count) {
+        // into the ring: each leaves in turn, rounds towards you and lands in its place as the ring turns
+        const k = rank, t0 = .08 + .32 * k / (RING.count - 1), t1 = t0 + .5;
+        const i = clamp((q - t0) / (t1 - t0));
+        const it = ringItem(0, k);
+        const to = { ...ringPose(k, time), w: ringCard * (k === 0 ? 1.1 : 1), h: ringCard * (k === 0 ? 1.1 : 1) / Math.max(.45, Math.min(1.6, it.aspect)) };
+        if (i <= 0) { st.cards.push({ key: 'r' + k, pic, slug, ...home, alpha: 1, box: clip }); return; }
+        // peeled off the wall like a sheet: it lifts a little, turns over once on the way and settles into the ring
+        const e = sept(i), up = Math.sin(PI * i);
+        const at = add(mix3(home.at, to.at, e), [0, up * 90, up * 260]);
+        st.cards.push({ key: 'r' + k, pic: i > .5 ? it.pic : pic, slug: WORK[0]?.slug || slug, at, q: qm(qs(home.q, to.q, e), qa(Y, PI * sm(.15, .85, i))), w: lerp(home.w, to.w, e), h: lerp(home.h, to.h, e), bend: lerp(0, to.bend, e), axis: 0, corner: lerp(WALL.corner, .02, e), alpha: lerp(1, k === 0 ? 1 : .86, e), box: i > .35 ? null : clip });
+      } else {
+        // the rest stay a wall as it pulls back, then go, the far side first
+        const far = Math.min(1, (rank - RING.count) / Math.max(1, order.length - RING.count));
+        const t0 = .25 + .35 * far, i = clamp((q - t0) / .3);
+        if (i >= 1) return;
+        st.cards.push({ key: 'w' + slot, pic, slug, ...home, at: add(home.at, qv(wallTurn, Z), -i * i * 260), alpha: 1 - sm(0, 1, i), box: clip });
+      }
+    });
+    // and the wall's cards outside the box fade with the frame
+  }
+
+  // ---- the projects ----
+  const listTurn = () => quint(1) * (2 * PI / RING.count) * 2 * Math.max(0, WORK.length - 1);
+  function listFrame(T, time, tl, st) {
+    const L = tl.list, n = Math.max(1, WORK.length);
+    const pos = (T - L.start - .25) / L.per;
+    const k = clamp(Math.floor(pos), 0, n - 1);
+    const fm = fieldMiddle();
+    st.cam = { zoom: 1, x: fm[0], y: fm[1] };
+    for (let j = 0; j < RING.count; j++) {
+      // the change from one project to the next is a wave around the ring: each card turns over and shows the next
+      let turned = 0, extra = 0, lift = 0;
+      for (let b = 1; b < n; b++) {
+        const g = clamp((pos - b + .22) / .44);
+        const gj = sept((g - .45 * j / (RING.count - 1)) / .55);
+        turned += gj; extra += quint(g) * (2 * PI / RING.count) * 2; lift += Math.sin(PI * g);
+      }
+      const kk = clamp(Math.floor(turned + .5), 0, n - 1);
+      const it = ringItem(kk, j);
+      const pose = ringPose(j, time, extra);
+      const big = j === 0 ? 1.1 : 1;
+      const asp = Math.max(.45, Math.min(1.6, it.aspect));
+      const w = ringCard * big, h = ringCard * big / asp;
+      const q = qm(pose.q, qa(Y, PI * (turned + 1)));
+      st.cards.push({ key: 'r' + j, pic: it.pic, slug: WORK[kk]?.slug, at: add(pose.at, [0, lift * 60, 0]), q, w, h, bend: pose.bend, axis: 0, corner: .02, alpha: j === 0 ? 1 : .86, shade: .4 });
+    }
+  }
+
+  // ---- brands: the ring gathers into a stack that the line rides through ----
+  function brandsFrame(T, time, tl, st) {
+    const B = tl.brands, n = Math.max(1, WORK.length);
+    const inn = sept((T - (B.start - .45)) / .6), out = inout((T - (B.end - .45)) / .5);
+    const fanIn = sm(B.start - .1, B.start + .45, T);
+    const fan = fanIn * (1 - out * .7);
+    const fm = fieldMiddle();
+    st.cam = { zoom: 1, x: lerp(fm[0], 0, inn), y: lerp(fm[1], 0, inn) };
+    const cw = Math.min(230, .17 * W), ch = cw * 4 / 3;
+    const m0 = (stackPool.length - 1) / 2;
+    for (let j = 0; j < RING.count; j++) {
+      const it = j < stackPool.length ? stackPool[j] : ringItem(n - 1, j);
+      const from0 = ringPose(j, time, listTurn()), from = { ...from0, q: qm(from0.q, qa(Y, PI * n)) };
+      const fromW = ringCard * (j === 0 ? 1.1 : 1);
+      if (j >= stackPool.length) {
+        if (inn >= 1) continue;
+        st.cards.push({ key: 'r' + j, pic: ringItem(n - 1, j).pic, ...from, at: add(from.at, [0, 0, -inn * 1500]), w: fromW, h: fromW / Math.max(.45, ringItem(n - 1, j).aspect), alpha: (1 - inn) * .86, corner: .02 });
+        continue;
+      }
+      // the stack's own place, in front at the middle, seen through the camera as it turns back to the middle
+      const m = j - m0, ang = (m * 4.2 * fan + Math.sin(time * .5 + j) * .6) * D;
+      const pivot = [m * 11 * fan, -ch * .5 - Math.abs(m) * 2 + out * H * 1.1, j * .5];
+      const to = { at: add(pivot, [Math.sin(ang) * ch / 2, Math.cos(ang) * ch / 2, 0]), q: qa(Z, -ang) };
+      const e = inn;
+      st.cards.push({
+        key: 'r' + j, pic: e > .5 ? it.pic : ringItem(n - 1, j).pic, slug: it.slug,
+        at: mix3(from.at, to.at, e), q: qs(from.q, to.q, e), w: lerp(fromW, cw, e), h: lerp(fromW / Math.max(.45, ringItem(n - 1, j).aspect), ch, e),
+        bend: lerp(from.bend, 0, e), axis: 0, corner: lerp(.02, .025, e), alpha: lerp(j === 0 ? 1 : .86, 1, e), order: 0
+      });
+    }
+  }
+
+  // ---- the pointer ----
+  addEventListener('pointermove', e => {
+    const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, now = performance.now();
+    const dt = Math.max(1, now - ptr.last) / 1000;
+    if (ptr.active) { ptr.vx = lerp(ptr.vx, (x - ptr.x) / dt, .5); ptr.vy = lerp(ptr.vy, (y - ptr.y) / dt, .5); }
+    ptr.x = x; ptr.y = y; ptr.last = now; ptr.active = e.pointerType !== 'touch' || e.pressure > 0;
+    ptr.trail.push({ x, y, vx: ptr.vx, vy: ptr.vy, t: now });
+    if (ptr.trail.length > 16) ptr.trail.shift();
+  }, { passive: true });
+  document.addEventListener('pointerleave', () => { ptr.active = false; });
+
+  // ---- what is under a point: the nearest card's project ----
+  function pick(x, y) {
+    const { cards, cam } = last;
+    for (let i = cards.length - 1; i >= 0; i--) {
+      const c = cards[i];
+      if (!c.slug || c.alpha < .5) continue;
+      if (c.box && (x < c.box[0] || x > c.box[2] || y < c.box[1] || y > c.box[3])) continue;
+      const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => S.project(add(c.at, qv(c.q, [u * c.w / 2, v * c.h / 2, 0])), cam));
+      let inside = true, sign = 0;
+      for (let k = 0; k < 4; k++) {
+        const [ax, ay] = pts[k], [bx, by] = pts[(k + 1) % 4], cr = (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+        if (cr !== 0) { if (sign === 0) sign = Math.sign(cr); else if (Math.sign(cr) !== sign) { inside = false; break; } }
+      }
+      if (inside) return c.slug;
+    }
+    return null;
+  }
+
+  return { layout, update, pick, canvas };
+}

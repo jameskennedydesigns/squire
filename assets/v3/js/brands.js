@@ -3,7 +3,7 @@
 // letters arriving at the right edge tumble in.
 import { t, esc, thumb, mediaHTML, COVERS, deal, clamp, span, EDITING } from './content.js';
 
-export function createBrands(stage, { open }) {
+export function createBrands(stage, { open, stack: withStack = true }) {
   const root = stage.querySelector('.brands');
   const ride = root.querySelector('.brands-ride'), stack = root.querySelector('.brands-stack');
   const before = t('scenes.brands.before'), word = t('scenes.brands.word'), after = t('scenes.brands.after');
@@ -11,7 +11,7 @@ export function createBrands(stage, { open }) {
   ride.innerHTML = [...text].map(ch => `<span class="ch">${esc(ch)}</span>`).join('');
   const chars = [...ride.children].map(el => ({ el, x: 0, w: 0, hit: false, tz: '' }));
 
-  const pool = [...COVERS, ...deal(2)].slice(0, 9);
+  const pool = withStack ? [...COVERS, ...deal(2)].slice(0, 9) : [];
   stack.innerHTML = pool.map((p, i) => `<a class="scard" href="/projects/${esc(p.slug)}/" data-project-link="${esc(p.slug)}" tabindex="-1" aria-label="${esc(p.title)}">${mediaHTML(thumb(p.src, 'l'), p.title)}</a>`).join('');
   const cards = [...stack.children];
   stack.addEventListener('click', e => { const a = e.target.closest('[data-project-link]'); if (!a || EDITING) return; e.preventDefault(); open(a.dataset.projectLink); });
@@ -23,7 +23,8 @@ export function createBrands(stage, { open }) {
     const r0 = ride.getBoundingClientRect();
     lineW = r0.width;
     chars.forEach(c => { const r = c.el.getBoundingClientRect(); c.x = r.left - r0.left; c.w = r.width; });
-    const cw = cards[0] ? cards[0].offsetWidth : 200;
+    // (the stack is the deck's when the cards are drawn in WebGL: its cards are as wide as min(230px, 17vw))
+    const cw = cards[0] ? cards[0].offsetWidth : Math.min(230, vw * .17);
     box = { l: vw / 2 - cw * .62, r: vw / 2 + cw * .62 };
   }
 
@@ -50,7 +51,7 @@ export function createBrands(stage, { open }) {
     for (const c of chars) {
       const sx = off + c.x + c.w / 2;
       const hit = sx > box.l && sx < box.r;
-      if (hit !== c.hit) { c.hit = hit; c.el.classList.toggle('hit', hit); }
+      if (hit !== c.hit && withStack) { c.hit = hit; c.el.classList.toggle('hit', hit); }
       const k = clamp((sx - vw * .8) / (vw * .2));
       const tz = k > 0 ? `translateY(${(k * .42).toFixed(3)}em) rotate(${(k * 16).toFixed(1)}deg)` : '';
       if (tz !== c.tz) { c.tz = tz; c.el.style.transform = tz; c.el.style.opacity = k > 0 ? (1 - k * .65).toFixed(2) : ''; }

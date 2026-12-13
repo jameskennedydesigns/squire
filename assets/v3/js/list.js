@@ -6,7 +6,7 @@ import { t, esc, thumb, mediaHTML, WORK, rng, clamp, lerp, EDITING } from './con
 
 const CLUSTER = 11, DUST = 44;
 
-export function createList(stage, { open }) {
+export function createList(stage, { open, fields: withFields = true }) {
   const root = stage.querySelector('.work-list');
   const list = root.querySelector('.list-items'), host = root.querySelector('.fields');
   const ruler = root.querySelector('.list-ruler');
@@ -103,6 +103,7 @@ export function createList(stage, { open }) {
   function update(T, time, dt, tl) {
     L = tl;
     const on = T > L.start - .1 && T < L.end + .45;
+    if (!withFields) root.style.setProperty('--field-click', on ? 'auto' : 'none');
     root.classList.toggle('on', on);
     if (!on) { fields.forEach(f => { f.act = 0; if (f.el) f.el.classList.remove('on'); }); current = -1; return; }
     // the list rises in, holds while you scroll through the projects, then leaves upward
@@ -114,7 +115,7 @@ export function createList(stage, { open }) {
     setActive(k);
     const step = EDITING ? 1 : 1 - Math.exp(-dt * 3.2);
     for (const f of fields) {
-      const want = f.i === k ? 1 : 0;
+      const want = f.i === k && withFields ? 1 : 0;
       if (want && !f.el) build(f);
       if (!f.el) continue;
       f.act += (want - f.act) * step;

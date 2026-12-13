@@ -3,6 +3,7 @@
 // story can be scrubbed both ways. Project pages open over it (assets/v2/js/cases.js).
 import { t, BRAND, clamp, EDITING } from './content.js';
 import { createHero } from './hero.js';
+import { createDeck } from './deck.js';
 import { createList } from './list.js';
 import { createBrands } from './brands.js';
 import { createExplore } from './explore.js';
@@ -20,28 +21,36 @@ nav.querySelector('.nav-contact-label').textContent = t('scenes.header.contact')
 // ---- the timeline, in screen heights of scroll ----
 const n = PROJECTS.length;
 function timeline() {
-  const list = { start: 3.6, per: .8 };
+  // the hero takes three screens (its sheets gather into a carousel and land on the wall), the startups copy
+  // stays a little over one, then the wall's cards take two to become the first project's carousel
+  const hero = 3, over = { start: 4.32, end: 6.32 };
+  const list = { start: 5.85, per: .8 };
   list.end = list.start + .25 + Math.max(1, n) * list.per;
   const brands = { start: list.end + .35, end: list.end + 2.55 };
   const numbers = brands.end - .05;
   const expand = numbers + 1.45;
   const message = expand + 3.4;
   const total = message + 1.15;
-  return { list, brands, numbers, expand, message, total };
+  return { hero, over, list, brands, numbers, expand, message, total };
 }
 const TL = timeline();
 // where each scene sits, for the contact button, the editor and old links
 const ANCHOR = {
-  hero: 0, startups: 2.75, list: TL.list.start + .3, brands: (TL.brands.start + TL.brands.end) / 2,
+  hero: 0, startups: 3.6, list: Math.max(TL.list.start + .3, TL.over.end + .1), brands: (TL.brands.start + TL.brands.end) / 2,
   numbers: TL.numbers + 1.15, explore: TL.expand + 1.4, message: TL.total, contact: TL.total
 };
 
 const open = slug => openProject(slug);
 const scenes = [];
 const toTop = () => scrollToT(0);
-scenes.push(createHero(stage, { open }));
-const list = createList(stage, { open }); scenes.push(list);
-const brands = createBrands(stage, { open }); scenes.push(brands);
+// the cards are drawn in WebGL where it can be; else they are plain pages laid out with CSS
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const deck = reduced ? null : createDeck(stage, { open, still: !!(CV && CV.still) });
+if (deck) scenes.push(deck);
+const gl = !!deck;
+scenes.push(createHero(stage, { open, cards: !gl }));
+const list = createList(stage, { open, fields: !gl }); scenes.push(list);
+const brands = createBrands(stage, { open, stack: !gl }); scenes.push(brands);
 const explore = createExplore(stage, { open }); scenes.push(explore);
 const message = createMessage(stage, { toTop }); scenes.push(message);
 // each scene gets its own slice of the timeline
@@ -76,6 +85,26 @@ const ruler = (() => {
     }
   };
 })();
+
+// ---- the deck's cards open their projects ----
+if (deck) {
+  const hit = e => {
+    if (document.documentElement.classList.contains('locked')) return null;
+    const r = deck.canvas.getBoundingClientRect();
+    return deck.pick(e.clientX - r.left, e.clientY - r.top);
+  };
+  // the text layers let the pointer through to the cards wherever they have nothing of their own
+  stage.addEventListener('click', e => {
+    if (e.target.closest('a,button,input,form,[data-cv],.explore,.message')) return;
+    const slug = hit(e); if (slug && !(CV && CV.still)) { e.preventDefault(); openProject(slug); }
+  });
+  let lastHover = 0;
+  stage.addEventListener('pointermove', e => {
+    const now = performance.now(); if (now - lastHover < 60) return; lastHover = now;
+    const over = !e.target.closest('a,button,input,form,.explore,.message') && hit(e);
+    stage.classList.toggle('over-card', !!over);
+  }, { passive: true });
+}
 
 // ---- the loop ----
 let T = scrollY / vh, time = 0, last = performance.now(), running = true;

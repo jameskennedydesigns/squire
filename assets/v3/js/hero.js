@@ -9,7 +9,7 @@ const tf = c => `translate3d(${c.x.toFixed(1)}px,${c.y.toFixed(1)}px,${c.z.toFix
 const KEYS = ['x', 'y', 'z', 'a', 'b', 'c', 'u', 'v', 'w', 'd', 's'];
 const mixT = (p, q, k) => { const o = {}; for (const key of KEYS) o[key] = lerp(p[key], q[key], k); return o; };
 
-export function createHero(stage, { open }) {
+export function createHero(stage, { open, cards: withCards = true }) {
   const deck = stage.querySelector('.deck');
   const hero = stage.querySelector('.hero'), startups = stage.querySelector('.startups');
 
@@ -29,7 +29,7 @@ export function createHero(stage, { open }) {
 
   // ---- cards: covers first, then the rest of the work ----
   const small = innerWidth < 700;
-  const N = small ? 22 : 36;
+  const N = withCards ? (small ? 22 : 36) : 0;
   let pool = [...COVERS, ...deal().filter(x => !COVERS.some(c => c.src === x.src))];
   if (!pool.length) pool = [{ src: '', slug: '', title: '' }];
   const cards = [];
@@ -46,7 +46,7 @@ export function createHero(stage, { open }) {
     const r = rng(i * 7919 + 13);
     cards.push({ el, r: Array.from({ length: 8 }, r), i });
   }
-  deck.addEventListener('click', e => {
+  if (deck) deck.addEventListener('click', e => {
     const a = e.target.closest('[data-project-link]'); if (!a || EDITING) return;
     e.preventDefault(); open(a.dataset.projectLink);
   });
@@ -55,7 +55,7 @@ export function createHero(stage, { open }) {
   function layout() {
     vw = innerWidth; vh = innerHeight;
     cw = clamp(vw * .085, 74, 132); ch = cw * 1.3;
-    deck.style.setProperty('--w', cw + 'px'); deck.style.setProperty('--h', ch + 'px');
+    if (deck) { deck.style.setProperty('--w', cw + 'px'); deck.style.setProperty('--h', ch + 'px'); }
     // the scrolling word shows one word at a time
     const probe = track.firstElementChild; wordW = probe ? probe.offsetWidth : 0;
     paren.style.setProperty('--word-w', Math.max(0, wordW - parseFloat(getComputedStyle(probe || track).paddingRight || 0)) + 'px');
@@ -89,12 +89,13 @@ export function createHero(stage, { open }) {
   }
 
   let lastT = 0, ca = -1;
-  function update(T, time, dt) {
+  function update(T, time, dt, tl) {
+    const over = tl.over.start;
     // which parts of the story are on screen
-    const deckOn = T < 3.95;
-    deck.parentElement.style.visibility = deckOn ? '' : 'hidden';
+    const deckOn = withCards && T < over + .8;
+    if (withCards) deck.parentElement.style.visibility = deckOn ? '' : 'hidden';
     hero.classList.toggle('on', T < .9);
-    startups.classList.toggle('on', T > 1.75 && T < 3.7);
+    startups.classList.toggle('on', T > 2.05 && T < over + .45);
 
     // hero copy lifts away as the cards gather
     const h = span(T, .12, .62);
@@ -105,19 +106,20 @@ export function createHero(stage, { open }) {
     if (wordW) track.style.transform = `translateX(${-((time * 34) % wordW)}px)`;
 
     // startups headline lights up word by word, the copy follows; all of it leaves together
-    const lit = span(T, 1.95, 2.6, v => v);
+    // (it comes up as the wall's frame closes beside it, and goes as the wall lets its cards go)
+    const lit = span(T, 2.45, 3.1, v => v);
     words.forEach((w, j) => w.classList.toggle('lit', lit * words.length > j + .3));
-    const out = span(T, 3.2, 3.62);
-    const inn = span(T, 1.8, 2.25);
+    const out = span(T, over, over + .35);
+    const inn = span(T, 2.15, 2.7);
     startups.style.opacity = inn * (1 - out);
     startups.style.transform = `translateY(${(1 - inn) * 40 - out * 60}px)`;
-    startups.querySelectorAll('.startups-copy').forEach((p, j) => { p.style.opacity = span(T, 2.35 + j * .12, 2.7 + j * .12); });
+    startups.querySelectorAll('.startups-copy').forEach((p, j) => { p.style.opacity = span(T, 2.8 + j * .12, 3.15 + j * .12); });
 
     if (!deckOn) return;
-    const p1 = span(T, .12, 1.18), p2 = span(T, 1.5, 2.3), p3 = clamp((T - 3.1) / .7);
+    const p1 = span(T, .12, 1.18), p2 = span(T, 1.5, 2.3), p3 = clamp((T - over - .1) / .7);
     const spin = T * 70 + time * 9;
     // the wall is framed in the left half of the screen, then lets go as the cards lift
-    const frame = small ? 0 : span(T, 1.7, 2.2) * (1 - span(T, 3.05, 3.3));
+    const frame = small ? 0 : span(T, 1.7, 2.2) * (1 - span(T, over + .05, over + .3));
     deck.parentElement.style.clipPath = frame > 0 ? `inset(0 ${(frame * 47).toFixed(2)}vw 0 0)` : '';
     for (const k of cards) {
       let c = ring(k, time);
