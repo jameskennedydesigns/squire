@@ -151,12 +151,13 @@ function scrollToT(target, smooth = true) {
 // a slow, even glide (the browser's own smooth scroll is too quick for a scene to play out in); any wheel or touch
 // takes over from it
 let gliding = null;
-function glideToT(target, ms = 2600) {
+function glideToT(target, ms = 6500) {
   if (still) { scrollToT(target, false); return; }
   const y0 = scrollY, y1 = target * vh, t0 = performance.now();
   const stop = () => { gliding = null; removeEventListener('wheel', stop); removeEventListener('touchstart', stop); };
   addEventListener('wheel', stop, { passive: true }); addEventListener('touchstart', stop, { passive: true });
-  const ease = v => v < .5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2;
+  // a sine in and out: it sets off and settles gently and never rushes, so the phones, the blur and the flare play out
+  const ease = v => .5 - Math.cos(Math.PI * v) / 2;
   const tick = now => {
     if (gliding !== tick) return;
     const v = Math.min(1, (now - t0) / ms);
