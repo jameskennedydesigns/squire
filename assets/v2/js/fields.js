@@ -387,6 +387,22 @@ export const FIELDS = /*FIELDS*/[
 {
 "scene": "Project pages",
 "section": "Labels",
+"key": "scenes.case.view",
+"label": "Label that follows the pointer over the next project",
+"default": "View project",
+"type": "text"
+},
+{
+"scene": "Project pages",
+"section": "Labels",
+"key": "scenes.case.about",
+"label": "Label above the project summary",
+"default": "Description",
+"type": "text"
+},
+{
+"scene": "Project pages",
+"section": "Labels",
 "key": "scenes.case.credits",
 "label": "Credits heading",
 "default": "Credits",

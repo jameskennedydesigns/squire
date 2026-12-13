@@ -177,4 +177,4 @@ export const FINAL = {
 
 export const CONTACT = Object.fromEntries(['lead', 'strong', 'details', 'required', 'name', 'email', 'message', 'send', 'subject'].map(k => [k, t('scenes.contact.' + k)]));
 export const MENU = Object.fromEntries(['search', 'intro', 'moments', 'work', 'approach', 'stories', 'studio', 'talk', 'empty'].map(k => [k, t('scenes.menu.' + k)]));
-export const CASE = Object.fromEntries(['back', 'challenge', 'system', 'approach', 'outcome', 'year', 'services', 'studio', 'project', 'next', 'return', 'live', 'source', 'credits'].map(k => [k, t('scenes.case.' + k)]));
+export const CASE = Object.fromEntries(['back', 'challenge', 'system', 'approach', 'outcome', 'year', 'services', 'studio', 'project', 'next', 'return', 'live', 'source', 'credits', 'view', 'about'].map(k => [k, t('scenes.case.' + k)]));
