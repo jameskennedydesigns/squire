@@ -164,12 +164,12 @@ ol,ul{list-style:none}
 .phone-ghost::after{content:"";position:absolute;left:50%;top:48%;width:16%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#0000 52%,#cfcfd4 54% 60%,#0000 62%)}
 .phone{position:absolute;inset:0;border-radius:calc(var(--phone-h) * .085);background:linear-gradient(140deg,#f6f6f8,#b9b9c0 40%,#ededf0 60%,#a2a2aa);padding:calc(var(--phone-h) * .012);box-shadow:0 40px 80px -40px #0008,inset 0 0 0 1px #fff8;transform-style:preserve-3d;will-change:transform}
 .phone-screen{position:relative;width:100%;height:100%;border-radius:calc(var(--phone-h) * .074);overflow:hidden;background:#fff;border:calc(var(--phone-h) * .008) solid #0b0b0c;display:flex;flex-direction:column;font-size:calc(var(--phone-h) * .0215)}
-.ios-status{display:flex;align-items:center;justify-content:space-between;height:4.2em;padding:0 2em 0 2.4em;font:600 1.15em/1 -apple-system,BlinkMacSystemFont,var(--sans);flex:none}
-.ios-island{flex:none;width:6.6em;height:1.95em;border-radius:1em;background:#000}
-.ios-icons{display:flex;align-items:center;gap:.35em}
-.ios-icons svg{height:.78em;fill:currentColor}
-.ios-battery{width:1.7em;height:.85em;border:1px solid #0006;border-radius:.25em;padding:1px;position:relative}
-.ios-battery span{display:block;height:100%;width:80%;background:#000;border-radius:.12em}
+/* the status bar, laid out as iOS does on a 393pt-wide screen (the screen is 21em wide: 1pt = .0534em) */
+.ios-status{position:relative;height:2.95em;flex:none;background:#f9f9fb;color:#000;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",var(--sans)}
+.ios-time{position:absolute;left:0;width:33.97%;top:.64em;height:2.15em;display:flex;align-items:center;justify-content:center;font-size:.92em;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.ios-island{position:absolute;left:50%;top:.59em;width:6.73em;height:1.98em;margin-left:-3.365em;border-radius:1em;background:#000}
+.ios-icons{position:absolute;right:0;width:33.97%;top:.59em;height:1.98em;display:flex;align-items:center;justify-content:center;gap:.28em}
+.ios-icons svg{fill:currentColor;flex:none}.ios-signal{width:.96em;height:.64em}.ios-wifi{width:.9em;height:.64em}.ios-batt{width:1.44em;height:.69em}
 .ios-head{display:flex;flex-direction:column;align-items:center;gap:.35em;padding:.3em 0 .9em;border-bottom:1px solid #0000000f;background:#f9f9fb;position:relative;flex:none}
 .ios-back{position:absolute;left:1.1em;top:1.3em;color:#0a7aff;width:.7em}
 .ios-back svg{width:100%}
@@ -178,7 +178,7 @@ ol,ul{list-style:none}
 .ios-name{font:500 .85em/1 -apple-system,BlinkMacSystemFont,var(--sans);color:#111}
 .ios-thread{flex:1;overflow-y:auto;padding:1em .9em;display:flex;flex-direction:column;gap:.3em;scrollbar-width:none;font:400 1.05em/1.28 -apple-system,BlinkMacSystemFont,var(--sans)}
 .ios-thread::-webkit-scrollbar{display:none}
-.ios-thread .stamp{align-self:center;color:#8e8e93;font-size:.78em;margin:.2em 0 .6em}
+.ios-thread .stamp{align-self:center;color:#8e8e93;font-size:.78em;margin:.2em 0 .6em;text-align:center}
 .bubble{max-width:75%;padding:.48em .8em;border-radius:1.15em;word-wrap:break-word;white-space:pre-wrap;animation:bubble-in .38s cubic-bezier(.2,.9,.25,1.2) both}
 .bubble.me{align-self:flex-end;background:#0a7aff;color:#fff;border-bottom-right-radius:.35em}
 .bubble.them{align-self:flex-start;background:#e9e9eb;color:#111;border-bottom-left-radius:.35em}

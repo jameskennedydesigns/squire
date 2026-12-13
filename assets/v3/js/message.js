@@ -2,7 +2,7 @@
 // texts their email, then what they need; an automatic reply comes back and the
 // message is emailed through the site's own endpoint (api/contact.js, which sends with Resend),
 // or SITE.contactEndpoint when one is set. It never opens the visitor's mail app.
-import { t, image, esc, thumb, mediaHTML, SITE, EMAIL, SOCIALS, NAME, clamp, span, EDITING, COVERS } from './content.js';
+import { t, image, esc, thumb, mediaHTML, SITE, EMAIL, SOCIALS, NAME, clamp, span, EDITING } from './content.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -112,14 +112,13 @@ export function createMessage(stage, { toTop }) {
   // ready, and wherever they cannot be, the page phone does it alone (below)
   let phones = null, loading = false;
   const screenEl = root.querySelector('.phone-screen');
-  const pictures = COVERS.map(c => thumb(c.src, 'l')).filter(m => m && !m.video).map(m => m.url).slice(1, 3);
   function loadPhones() {
     if (loading || EDITING || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     loading = true;
     import('./phones.js').then(({ createPhones }) => {
       root.classList.add('phone-3d');
       phone.style.transform = ''; phone.style.filter = ''; phone.parentElement.style.opacity = '';
-      phones = createPhones(root, { phoneEl: phone, screenEl, pictures });
+      phones = createPhones(root, { phoneEl: phone, screenEl });
       if (!phones) root.classList.remove('phone-3d');
     }).catch(() => {});
   }

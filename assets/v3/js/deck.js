@@ -12,7 +12,7 @@
 //
 // Every card's bend and flutter also follows how fast it moves (paper), on top of the pose it is given.
 import { createStage, E } from './gl/stage.js';
-import { thumb, COVERS, deal, WORK, clamp, lerp, rng, isVideo } from './content.js';
+import { thumb, COVERS, deal, WORK, clamp, lerp, rng, isVideo, cardSize } from './content.js';
 import { clipOf } from '../../v2/js/data.js';
 
 const PI = Math.PI, D = PI / 180;
@@ -579,7 +579,7 @@ export function createDeck(stageEl, { open, still = false }) {
     }
     if (T >= tl.over.start) { fx.appear = 0; fx.prism = 0; fx.edges = T < Br.end - .45 ? .35 : 0; }
     // while the stack is dealt into the explore window the cards draw over it, with nothing behind them
-    const over = !!placesAt && stackN > 0 && T > Br.end + GLIDE[0] - .05 && T < handAt(Br);
+    const over = !!placesAt && stackN > 0 && T > Br.end - .55 && T < handAt(Br);
     fx.clear = over;
     if (over !== last.over) stageEl.classList.toggle('deck-over', over);
 
@@ -688,27 +688,28 @@ export function createDeck(stageEl, { open, still = false }) {
   // the explore window's places while it rises beside the numbers (set from main, once both exist)
   let placesAt = null;
   const setPlaces = fn => { placesAt = fn; };
-  // the stack is made of the very pictures the window will hold: one card for each piece that shows in it. The stack
-  // glides into the middle of the window as it rises, its cards taking the size of their pieces, and then is dealt
-  // from its top, one card after another, each sliding flat to its own place - the far places first, round the
-  // window in turn, so no card ever crosses one that has landed. The window's edge cuts every dealt card, and the
-  // window takes over from the cards the moment the last one is down.
+  // the stack is made of the very pictures the window will hold: one card for each piece that shows in it, every card
+  // the size of the pieces. The stack holds its fan where it is while the window rises under it; then it is dealt
+  // from the bottom, like a dealer's deck, one card after another: each slips out from under the rest, drops and
+  // slides flat into its place in the window. The far places are dealt first, round the stack in turn, so a card on
+  // its way only ever crosses places still empty; the dealt cards lie under the stack and each over the one before,
+  // the window's edge cuts every one of them, and the window takes over from the cards the moment the last is down.
   const tilePics = new Map();
   const picFor = src => { let p = tilePics.get(src); if (!p) { p = picOf(src, 'l'); tilePics.set(src, p); } return p; };
-  const MAX_STACK = 16, GLIDE = [-.5, .06], DEAL_AT = .02, DEAL_TAKES = .42, DEAL_SPAN = .74;
+  const MAX_STACK = 20, DEAL_AT = -.25, DEAL_TAKES = .45, DEAL_SPAN = .85;
   const stackOf = T => {
     const places = placesAt ? placesAt(T) : null;
     if (!places || !places.tiles.length) return null;
-    const win = places.win, cx = win.x + win.w / 2, cy = win.y + win.h / 2;
-    const band = Math.min(...places.tiles.map(t => Math.min(t.w, t.h))) * .5;
-    // the order they are dealt in: the farthest ring of places first, each ring taken round clockwise from the top
+    // the order they are dealt in: the farthest from the stack (the middle of the screen) first, each ring of places
+    // taken round in turn from the top
+    const cx = W / 2, cy = H / 2, band = Math.min(...places.tiles.map(t => Math.min(t.w, t.h))) * .5, win = places.win;
     const tiles = places.tiles.slice(0, MAX_STACK).map(t => {
       const dx = t.x + t.w / 2 - cx, dy = t.y + t.h / 2 - cy;
-      return { ...t, ring: Math.round(Math.hypot(dx, dy) / band), turn: (Math.atan2(dx, -dy) + 2 * PI) % (2 * PI) };
+      return { ...t, ring: Math.round(Math.hypot(dx, dy) / band), turn: (Math.atan2(-dx, -dy) + 2 * PI) % (2 * PI) };
     }).sort((p, q) => q.ring - p.ring || p.turn - q.turn);
     // each waits for the one before it by how much of it shows: a sliver at the window's edge barely holds the next
     const part = tiles.map(t => Math.max(0, Math.min(win.x + win.w, t.x + t.w) - Math.max(win.x, t.x)) * Math.max(0, Math.min(win.y + win.h, t.y + t.h) - Math.max(win.y, t.y)) / (t.w * t.h));
-    const wt = part.map(f => .25 + .75 * f), sum = wt.slice(0, -1).reduce((a, b) => a + b, 0) || 1;
+    const wt = part.map(f => .3 + .7 * f), sum = wt.slice(0, -1).reduce((a, b) => a + b, 0) || 1;
     let acc = 0;
     tiles.forEach((t, k) => { t.start = DEAL_SPAN * acc / sum; acc += wt[k]; });
     return { places, tiles, items: tiles.map(t => ({ src: t.src, slug: t.slug, ...picFor(t.src) })) };
@@ -725,29 +726,24 @@ export function createDeck(stageEl, { open, still = false }) {
   function brandsFrame(T, time, tl, st) {
     const B = tl.brands, n = Math.max(1, WORK.length);
     const inn = sept((T - (B.start - .45)) / .6);
-    const sk = stackOf(Math.max(T, B.end + GLIDE[0]));
+    const sk = stackOf(T);
     stackN = sk ? sk.tiles.length : 0;
     const deals = !!sk;
     const stack = deals ? sk.items : stackPool;
     // without the window to deal into, the stack rises away as before
     const out = deals ? 0 : inout((T - (B.end - .45)) / .5);
     const fanIn = sm(B.start - .1, B.start + .45, T);
-    // the glide: the stack comes to rest in the middle of the window, its fan closing to a neat pile
-    const g = deals ? sept((T - (B.end + GLIDE[0])) / (GLIDE[1] - GLIDE[0])) : 0;
-    const fan = fanIn * (1 - out * .7) * (1 - .75 * g);
+    const N = stack.length, fan = fanIn * (1 - out * .7) * Math.min(1, 12 / N);
     const fm = fieldMiddle();
     st.cam = { zoom: 1, x: lerp(fm[0], 0, inn), y: lerp(fm[1], 0, inn) };
-    const cw = Math.min(230, .17 * W), ch = cw * 4 / 3;
-    const m0 = (stack.length - 1) / 2;
-    const count = Math.max(RING.count, stack.length);
-    // where the pile rests: the middle of the window once it has risen
-    const rest = deals ? placesAt(B.end + 1).win : null;
-    const pileAt = rest ? [rest.x + rest.w / 2 - W / 2, -(rest.y + rest.h / 2 - H / 2), 0] : [0, 0, 0];
+    const { w: cw, h: ch } = cardSize(W);
+    const m0 = (N - 1) / 2;
+    const count = Math.max(RING.count, N);
     const D0 = dealStart(B), win = deals ? sk.places.win : null;
     for (let j = 0; j < count; j++) {
       const from0 = ringPose(j % RING.count, time, listTurn()), from = { ...from0, q: qm(from0.q, qa(Y, PI * n)) };
       const fromPic = ringItem(n - 1, j % RING.count).pic;
-      if (j >= stack.length) {
+      if (j >= N) {
         // a ring card the stack has no room for flies out past the frame's edge
         if (inn >= 1) continue;
         const sp = S.project(from.at, st.cam);
@@ -756,14 +752,14 @@ export function createDeck(stageEl, { open, still = false }) {
         st.cards.push({ key: 'r' + j, pic: fromPic, ...from, at: add(from.at, [dx * reach, dy * reach, 0]), q: qm(from.q, qa(X, -1.2 * inn)), w: ringCard, h: RING_H, alpha: 1, corner: .02 });
         continue;
       }
-      // the pile, from the bottom (d): the cards past the ring's twelve wait at the very bottom from the start, then
-      // the ring's own. It is dealt from the top, so the card dealt k-th lies k-th from the top and holds that place
-      const spare = j >= RING.count, sN = Math.max(0, stack.length - RING.count);
-      const d = spare ? stack.length - 1 - j : sN + j, k = stack.length - 1 - d;
-      const it = stack[k];
+      // the deck from the bottom (d): the cards past the ring's twelve wait at the very bottom from the start, then the
+      // ring's own. It is dealt from the bottom, so the card dealt d-th lies d-th from the bottom and holds that place
+      const spare = j >= RING.count, sN = Math.max(0, N - RING.count);
+      const d = spare ? N - 1 - j : sN + j;
+      const it = stack[d];
       // the stack's own place, in front at the middle, seen through the camera as it turns back to the middle
-      const m = d - m0, ang = (m * 4.2 * fan + Math.sin(time * .5 + j) * .6 * (1 - g)) * D;
-      const pivot = [m * 11 * fan * Math.min(1, 9 / stack.length), -ch * .5 - Math.abs(m) * 2 * (1 - g) + out * H * 1.1, d * .5];
+      const m = d - m0, ang = (m * 4.2 * fan + Math.sin(time * .5 + j) * .6) * D;
+      const pivot = [m * 11 * fan * Math.min(1, 9 / N), -ch * .5 - Math.abs(m) * 2 + out * H * 1.1, d * .5];
       const to = { at: add(pivot, [Math.sin(ang) * ch / 2, Math.cos(ang) * ch / 2, 0]), q: qa(Z, -ang) };
       const path = v => ({ at: mix3(spare ? to.at : from.at, to.at, v), q: qs(spare ? to.q : from.q, to.q, v) });
       const f = spare ? { at: to.at, q: to.q, turned: true } : turnOver(path, inn);
@@ -773,35 +769,27 @@ export function createDeck(stageEl, { open, still = false }) {
         at: f.at, q: f.q, w: lerp(ringCard, cw, e), h: lerp(RING_H, ch, e),
         bend: lerp(from.bend, 0, e), axis: 0, corner: lerp(.02, .025, e), alpha: 1, order: 0
       };
-      if (!deals) { st.cards.push(card); continue; }
-      // ---- the glide: the whole pile moves into the window and its cards take their pieces' sizes ----
-      const tile = sk.tiles[k];
-      if (g > 0) {
-        const a2 = ang * (1 - g);
-        Object.assign(card, {
-          at: add(mix3(card.at, pileAt, g), [0, 0, d * .5 * g]), q: qs(card.q, qa(Z, -a2), g),
-          w: lerp(card.w, tile.w, g), h: lerp(card.h, tile.h, g), corner: lerp(card.corner, 0, g),
-          shade: lerp(.35, .12, g), air: 1 - g,
-          // one order for the pile and the dealt cards alike, the pile's own: the top card is dealt first and stays
-          // above the ones dealt after it, so no card ever jumps over or under another
-          order: k * .001
-        });
-        // a pile of cards, not one: each lies a hair off the one under it
-        const jit = rng(Math.imul(d + 7, 2654435761) >>> 0);
-        card.at = add(card.at, [(jit() - .5) * 10 * g, (jit() - .5) * 8 * g, 0]);
-        card.q = qm(qa(Z, (jit() - .5) * 2.4 * D * g), card.q);
-      }
-      // ---- the deal: it slides off the top of the pile to its place, flat, and stays there; on its way it only
-      // ever crosses places nearer the middle, still empty ----
-      const r = clamp((T - (D0 + tile.start)) / DEAL_TAKES);
-      if (r > 0) {
-        const goal = [tile.x + tile.w / 2 - W / 2, -(tile.y + tile.h / 2 - H / 2), 0];
-        const v = sept(r);
-        Object.assign(card, {
-          at: mix3(card.at, goal, v), q: qs(card.q, ID, v), w: tile.w, h: tile.h, corner: 0,
-          shade: lerp(.12, 0, v), air: 0,
-          box: [win.x, win.y, win.x + win.w, win.y + win.h, win.round]
-        });
+      if (deals && T > D0 - .3) {
+        // one order for the deck and the dealt cards alike, the deck's own: the bottom card is dealt first and lies
+        // under all the rest; each dealt card lies over the ones dealt before it and under the deck
+        card.order = (N - d) * .001;
+        const tile = sk.tiles[d];
+        const r = clamp((T - (D0 + tile.start)) / DEAL_TAKES);
+        if (r > 0) {
+          // it slips out from under the deck, drops and slides flat to its place: it falls a little ahead of the way
+          // it slides, so it curves down and across like a dealt card
+          const goal = [tile.x + tile.w / 2 - W / 2, -(tile.y + tile.h / 2 - H / 2), 0];
+          const ex = inout(clamp((r - .08) / .92)), ey = inout(clamp(r / .8)), turn = inout(clamp(r / .85));
+          const at = [lerp(card.at[0], goal[0], ex), lerp(card.at[1], goal[1], ey), lerp(card.at[2], 0, ey)];
+          // nothing cuts it while it travels; only as it settles does the window's edge close in, so a card landing
+          // on a tile the window crops ends cut exactly where the window cuts that tile
+          const sx = W / 2 + at[0], sy = H / 2 - at[1], rr = Math.hypot(cw, ch) / 2, k = 1 - sm(.72, 1, r);
+          const box = [Math.min(win.x, sx - rr), Math.min(win.y, sy - rr), Math.max(win.x + win.w, sx + rr), Math.max(win.y + win.h, sy + rr)];
+          Object.assign(card, {
+            at, q: qs(card.q, ID, turn), w: cw, h: ch, corner: lerp(.025, 0, turn), shade: lerp(.35, 0, turn), air: 0,
+            box: [lerp(win.x, box[0], k), lerp(win.y, box[1], k), lerp(win.x + win.w, box[2], k), lerp(win.y + win.h, box[3], k), win.round]
+          });
+        }
       }
       st.cards.push(card);
     }

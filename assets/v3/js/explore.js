@@ -5,7 +5,7 @@
 // towards the edges into split-colour rays, the way light does through glass.
 // A fast throw draws them out along the way it goes.
 // Without WebGL (and in the Site Editor's Edit mode) the same field shows flat.
-import { t, lines, esc, thumb, mediaHTML, deal, rng, clamp, lerp, span, EDITING } from './content.js';
+import { t, lines, esc, thumb, mediaHTML, deal, rng, clamp, lerp, span, EDITING, cardSize } from './content.js';
 const smooth = v => v * v * (3 - 2 * v);
 
 const VERT = `attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
@@ -188,25 +188,17 @@ export function createExplore(stage, { open }) {
   function buildTiles() {
     vw = innerWidth; vh = innerHeight;
     const small = vw < 700;
-    const w = small ? clamp(vw * .62, 200, 320) : clamp(vw * .3, 280, 520), gap = small ? 8 : 14;
+    // every piece the size of the brands stack's cards: the cards dealt into the window are its pieces
+    const { w, h } = cardSize(vw), gap = small ? 8 : 14;
     const n = Math.max(1, items.length);
-    // wide enough that the block never shows twice across the screen
+    // wide and tall enough that the block never shows twice across the screen
     const cols = Math.max(small ? 3 : 4, Math.ceil(vw * 1.25 / (w + gap)));
-    const perCol = Math.max(3, Math.ceil(Math.max(n, cols * 3) / cols));
-    PW = cols * (w + gap);
-    const heights = Array(cols).fill(gap / 2), place = [];
+    const perCol = Math.max(3, Math.ceil(Math.max(n, cols * 3) / cols), Math.ceil(vh * 1.25 / (h + gap)));
+    PW = cols * (w + gap); PH = perCol * (h + gap);
+    const place = [];
     for (let i = 0; i < cols * perCol; i++) {
-      const c = i % cols, it = items[(i * 7 + Math.floor(i / cols) * 3) % n] || { src: '', slug: '', title: '' };
-      const m = thumb(it.src, 'l');
-      const ratio = clamp(m ? m.h / m.w : 1.25, .7, 1.4);
-      place.push({ it, m, x: gap / 2 + c * (w + gap), y: heights[c], w, h: w * ratio, c });
-      heights[c] += w * ratio + gap;
-    }
-    // even the bottoms so the block repeats down without a seam: each column's pieces stretch a little
-    PH = Math.max(...heights, vh * 1.2);
-    for (let c = 0; c < cols; c++) {
-      const col = place.filter(p => p.c === c), k = (PH - col.length * gap) / col.reduce((s, p) => s + p.h, 0);
-      let y = gap / 2; for (const p of col) { p.h *= k; p.y = y; y += p.h + gap; }
+      const c = i % cols, r = Math.floor(i / cols), it = items[(i * 7 + r * 3) % n] || { src: '', slug: '', title: '' };
+      place.push({ it, m: thumb(it.src, 'l'), x: gap / 2 + c * (w + gap), y: gap / 2 + r * (h + gap), w, h, c });
     }
     tilesEl.style.height = PH + 'px'; tilesEl.style.width = PW + 'px';
     tilesEl.innerHTML = place.map((p, j) => `<a class="tile" href="/projects/${esc(p.it.slug)}/" data-project-link="${esc(p.it.slug)}" data-i="${j}" aria-label="${esc(p.it.title)}" style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px;width:${p.w.toFixed(1)}px;height:${p.h.toFixed(1)}px">${mediaHTML(p.m, p.it.title)}</a>`).join('');

@@ -41,6 +41,8 @@ export function deal(round = Infinity) {
   }
   return out;
 }
+// the one card size the brands stack and the gallery's pieces share, so a card dealt into the gallery is its piece
+export function cardSize(vw) { const w = Math.round(clamp(vw * .17, 150, 230)); return { w, h: Math.round(w * 4 / 3) }; }
 export const COVERS = WORK.filter(w => w.pics[0]).map(w => ({ src: w.pics[0], slug: w.slug, title: w.title }));
 
 // a small seeded random, so every visit lays the cards out the same way

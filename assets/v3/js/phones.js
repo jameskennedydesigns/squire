@@ -191,27 +191,69 @@ function studio(renderer) {
   return env;
 }
 
-function screenCanvas(draw, w = 540, h = 1170) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const x = c.getContext('2d');
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const status = dark => {
-    x.fillStyle = dark ? '#fff' : '#000';
-    x.font = `600 ${w * .05}px -apple-system, "Helvetica Neue", Arial, sans-serif`;
-    x.fillText('9:41', w * .12, h * .043);
-    x.fillStyle = '#000';
-    const iw = w * .3, ih = h * .033, ix = (w - iw) / 2, iy = h * .018;
-    x.beginPath(); x.roundRect(ix, iy, iw, ih, ih / 2); x.fill();
-    x.fillStyle = dark ? '#fff' : '#000';
-    x.beginPath(); x.roundRect(w * .8, h * .026, w * .08, h * .016, 4); x.fill();
-  };
-  draw(x, w, h, status, () => { tex.needsUpdate = true; });
-  return tex;
+// the page phone's screen, painted onto a canvas from the page itself: every part where the page lays it out, so the
+// three phones show the very window the page phone does
+const svgImage = (svg, color, w, h) => new Promise(done => {
+  const c = svg.cloneNode(true);
+  c.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); c.setAttribute('width', w); c.setAttribute('height', h);
+  c.setAttribute('style', `color:${color};fill:${getComputedStyle(svg).fill}`);
+  const img = new Image();
+  img.onload = () => done(img); img.onerror = () => done(null);
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(c.outerHTML);
+});
+// its lines as the page breaks them (read from the markup: the page's screen may be hidden while this paints)
+const textLines = el => el.innerHTML.split(/<br\s*\/?>/i).map(h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent.trim(); }).filter(Boolean);
+async function paintScreen(x, W, H, screenEl) {
+  const keep = screenEl.style.transform;
+  screenEl.style.transform = 'none';
+  const box = screenEl.getBoundingClientRect();
+  const k = W / box.width;
+  const R = el => { const r = el.getBoundingClientRect(); return [(r.left - box.left) * k, (r.top - box.top) * k, r.width * k, r.height * k]; };
+  const cs = getComputedStyle(screenEl), bw = parseFloat(cs.borderTopWidth) * k, rad = parseFloat(cs.borderTopLeftRadius) * k;
+  const q = sel => [...screenEl.querySelectorAll(sel)];
+  const parts = [];
+  for (const sel of ['.ios-status', '.ios-head']) for (const el of q(sel)) parts.push({ el, r: R(el), cs: getComputedStyle(el), kind: 'fill' });
+  for (const el of q('.ios-island')) parts.push({ el, r: R(el), kind: 'pill', cs: getComputedStyle(el) });
+  for (const el of q('.ios-time, .ios-name, .ios-thread .stamp')) parts.push({ el, r: R(el), cs: getComputedStyle(el), kind: 'text', lines: textLines(el) });
+  for (const el of q('.ios-input')) parts.push({ el, r: R(el), cs: getComputedStyle(el), kind: 'input' });
+  for (const el of q('.ios-avatar img')) parts.push({ el, r: R(el.parentElement), kind: 'face' });
+  const svgs = q('.ios-icons svg, .ios-back svg, .ios-send svg').map(el => {
+    const r = R(el), btn = el.closest('button');
+    return { r, op: btn && btn.disabled ? parseFloat(getComputedStyle(btn).opacity) || 1 : 1, p: svgImage(el, getComputedStyle(el).color, Math.ceil(r[2]), Math.ceil(r[3])) };
+  });
+  screenEl.style.transform = keep;
+  const round = (X, Y, w, h, r) => { x.beginPath(); x.roundRect(X, Y, w, h, r); };
+  // the black edge, then the glass
+  x.fillStyle = '#0b0b0c'; round(0, 0, W, H, rad); x.fill();
+  x.save(); round(bw, bw, W - 2 * bw, H - 2 * bw, Math.max(0, rad - bw)); x.clip();
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+  for (const p of parts) {
+    const [X, Y, w, h] = p.r;
+    if (p.kind === 'fill') {
+      x.fillStyle = p.cs.backgroundColor; x.fillRect(X, Y, w, h);
+      const bb = parseFloat(p.cs.borderBottomWidth);
+      if (bb) { x.fillStyle = p.cs.borderBottomColor; x.fillRect(X, Y + h - bb * k, w, bb * k); }
+    } else if (p.kind === 'pill') { x.fillStyle = p.cs.backgroundColor; round(X, Y, w, h, h / 2); x.fill(); }
+    else if (p.kind === 'text') {
+      const fs = parseFloat(p.cs.fontSize) * k, lh = (parseFloat(p.cs.lineHeight) || parseFloat(p.cs.fontSize) * 1.2) * k;
+      x.font = `${p.cs.fontWeight} ${fs}px ${p.cs.fontFamily}`; x.fillStyle = p.cs.color; x.textAlign = 'center'; x.textBaseline = 'middle';
+      const n = p.lines.length, top = Y + h / 2 - n * lh / 2;
+      p.lines.forEach((line, i) => x.fillText(line, X + w / 2, n === 1 ? Y + h / 2 : top + lh * (i + .5)));
+    } else if (p.kind === 'input') {
+      x.fillStyle = p.cs.backgroundColor; round(X, Y, w, h, h / 2); x.fill();
+      x.strokeStyle = p.cs.borderTopColor; x.lineWidth = parseFloat(p.cs.borderTopWidth) * k; round(X + x.lineWidth / 2, Y + x.lineWidth / 2, w - x.lineWidth, h - x.lineWidth, h / 2); x.stroke();
+      const fs = parseFloat(p.cs.fontSize) * k;
+      x.font = `${p.cs.fontWeight} ${fs}px ${p.cs.fontFamily}`; x.fillStyle = getComputedStyle(p.el, '::placeholder').color || '#b0b0b5';
+      x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(p.el.placeholder || '', X + parseFloat(p.cs.paddingLeft) * k, Y + h / 2);
+    } else if (p.kind === 'face' && p.el.complete && p.el.naturalWidth) {
+      const img = p.el, s = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+      x.save(); x.beginPath(); x.arc(X + w / 2, Y + h / 2, Math.min(w, h) / 2, 0, Math.PI * 2); x.clip();
+      x.drawImage(img, X + (w - img.naturalWidth * s) / 2, Y + (h - img.naturalHeight * s) / 2, img.naturalWidth * s, img.naturalHeight * s); x.restore();
+    }
+  }
+  for (const v of svgs) { const img = await v.p; if (img) { x.globalAlpha = v.op; x.drawImage(img, v.r[0], v.r[1], v.r[2], v.r[3]); x.globalAlpha = 1; } }
+  x.restore();
 }
-const cover = (x, img, X, Y, W, H) => {
-  const r = Math.max(W / img.naturalWidth, H / img.naturalHeight), iw = img.naturalWidth * r, ih = img.naturalHeight * r;
-  x.save(); x.beginPath(); x.rect(X, Y, W, H); x.clip(); x.drawImage(img, X + (W - iw) / 2, Y + (H - ih) / 2, iw, ih); x.restore();
-};
 
 // the screen box of the page phone mapped onto four points on the screen: a CSS matrix3d (transform-origin 0 0)
 function homography(w, h, P) {
@@ -227,7 +269,7 @@ function homography(w, h, P) {
   return `matrix3d(${[a / w, d / w, 0, g / w, b / h, e / h, 0, k / h, 0, 0, 1, 0, c, f, 0, 1].map(v => +v.toFixed(8)).join(',')})`;
 }
 
-export function createPhones(host, { phoneEl, screenEl, pictures = [] }) {
+export function createPhones(host, { phoneEl, screenEl }) {
   const canvas = document.createElement('canvas');
   canvas.className = 'phones-gl';
   canvas.setAttribute('aria-hidden', 'true');
@@ -250,21 +292,20 @@ export function createPhones(host, { phoneEl, screenEl, pictures = [] }) {
     lens: new THREE.MeshStandardMaterial({ color: 0x040406, metalness: 0, roughness: .3, envMapIntensity: .35 }),
     flash: new THREE.MeshStandardMaterial({ color: 0xf2ead8, metalness: 0, roughness: .4 })
   };
-  // the screens: the middle phone's own (the page's thread rides over it whenever it faces you), and two pictures
-  const mineTex = screenCanvas((x, w, h, status) => {
-    x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
-    x.fillStyle = '#f6f6f7'; x.fillRect(0, 0, w, h * .14);
-    x.fillStyle = '#d1d1d6'; x.beginPath(); x.arc(w / 2, h * .09, w * .06, 0, Math.PI * 2); x.fill();
-    x.fillStyle = '#e9e9eb'; x.beginPath(); x.roundRect(w * .06, h * .9, w * .88, h * .045, h * .0225); x.fill();
-    status(false);
-  });
-  const picTex = pictures.slice(0, 2).map((src, i) => screenCanvas((x, w, h, status, done) => {
-    x.fillStyle = i ? '#1a1a1c' : '#ededf0'; x.fillRect(0, 0, w, h); status(!!i); done();
-    const img = new Image(); img.decoding = 'async';
-    img.onload = () => { cover(x, img, 0, 0, w, h); x.fillStyle = '#0006'; x.fillRect(0, 0, w, h * .07); status(true); done(); };
-    img.src = src;
-  }));
-  while (picTex.length < 2) picTex.push(mineTex);
+  // the screen all three show: the page phone's own window, painted from the page (again whenever the layout changes)
+  const sc = document.createElement('canvas');
+  const screenTex = new THREE.CanvasTexture(sc); screenTex.colorSpace = THREE.SRGBColorSpace; screenTex.anisotropy = 4;
+  let painting = 0;
+  async function repaint() {
+    const n = ++painting;
+    await document.fonts?.ready;
+    const ratio = screenEl.offsetHeight / Math.max(1, screenEl.offsetWidth);
+    sc.width = 640; sc.height = Math.round(640 * ratio);
+    const x = sc.getContext('2d');
+    await paintScreen(x, sc.width, sc.height, screenEl);
+    if (n !== painting) return;
+    screenTex.needsUpdate = true; dirty = true; if (lastS >= 0) update(lastS);
+  }
 
   let dims = null, phones = null, W = 0, H = 0, P = 1, home = [0, 0], dirty = true, lastS = -1;
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 100000);
@@ -298,11 +339,14 @@ export function createPhones(host, { phoneEl, screenEl, pictures = [] }) {
     if (!dims || Object.keys(next).some(k => Math.abs(next[k] - dims[k]) > 1e-4)) {
       dims = next;
       phones?.forEach(p => scene.remove(p));
-      phones = [buildPhone(M, dims, mineTex), buildPhone(M, dims, picTex[0]), buildPhone(M, dims, picTex[1])];
+      phones = [buildPhone(M, dims, screenTex), buildPhone(M, dims, screenTex), buildPhone(M, dims, screenTex)];
       phones.forEach(p => scene.add(p));
     }
     dirty = true;
+    repaint();
   }
+  // the avatar may come in after the first paint
+  screenEl.querySelectorAll('img').forEach(img => { if (!img.complete) img.addEventListener('load', () => repaint(), { once: true }); });
 
   // a phone seen at size a (of the page phone), dx/dy pixels from the middle of the screen, yawed and leaned
   const seenAt = a => camera.position.z * (1 - 1 / a);
