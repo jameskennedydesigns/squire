@@ -53,6 +53,8 @@ ol,ul{list-style:none}
 .nav-theme kbd{display:flex;align-items:center;gap:2px;height:28px;padding:0 9px 0 7px;border-radius:7px;background:color-mix(in srgb,currentColor 10%,transparent);font:500 13px/1 var(--sans)}
 .nav-theme kbd svg{width:15px;height:15px}
 .nav.on-dark .nav-theme{background:#ffffff14;border-color:#ffffff33}
+/* dark theme: the toggle is a light key with black letters, like Contact */
+:root[data-theme=dark] .nav-theme,:root[data-theme=dark] .nav.on-dark .nav-theme{background:#f5f5f7;border-color:#f5f5f7;color:#1d1d1f}
 
 /* the tick ruler down the right edge: a wave of longer, darker ticks marks where you are on the page */
 .ruler{position:fixed;z-index:25;top:0;right:0;width:28px;height:100vh;pointer-events:none}
@@ -161,10 +163,10 @@ ol,ul{list-style:none}
 .explore.gl .explore-gl{display:block}
 .explore-title{position:absolute;top:60px;left:61px;color:#fff;font:500 var(--h1)/.9 var(--sans);letter-spacing:-.025em;white-space:pre-line;pointer-events:none;z-index:2;text-shadow:0 2px 30px #0003}
 .explore:not(.gl) .explore-title[data-cv]{pointer-events:auto}
-.explore-hint{position:absolute;left:var(--m);bottom:32px;display:flex;align-items:center;gap:12px;height:40px;padding:0 18px;border-radius:999px;background:#ffffffe6;color:var(--fg);font:500 15px/1 var(--sans);z-index:2;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+.explore-hint{position:absolute;left:var(--m);bottom:32px;display:flex;align-items:center;gap:12px;height:40px;padding:0 18px;border-radius:999px;background:#ffffffe6;color:#1d1d1f;font:500 15px/1 var(--sans);z-index:2;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
 .explore-name:not(:empty){padding-left:12px;border-left:1px solid #0002}
 /* on to the phone: the gallery holds until this is pressed (or ⌘C / Ctrl+C) */
-.explore-next{position:absolute;left:50%;bottom:32px;display:flex;align-items:center;gap:10px;height:40px;padding:0 6px 0 16px;border:0;border-radius:12px;background:#fff;color:var(--fg);font:500 15px/1 var(--sans);letter-spacing:-.01em;cursor:pointer;z-index:3;opacity:0;pointer-events:none;transform:translateX(-50%);transition:transform .3s cubic-bezier(.2,.8,.2,1);box-shadow:0 10px 30px -12px #0006}
+.explore-next{position:absolute;left:50%;bottom:32px;display:flex;align-items:center;gap:10px;height:40px;padding:0 6px 0 16px;border:0;border-radius:12px;background:#fff;color:#1d1d1f;font:500 15px/1 var(--sans);letter-spacing:-.01em;cursor:pointer;z-index:3;opacity:0;pointer-events:none;transform:translateX(-50%);transition:transform .3s cubic-bezier(.2,.8,.2,1);box-shadow:0 10px 30px -12px #0006}
 .explore-next.shown{pointer-events:auto}
 .explore-next:hover{transform:translateX(-50%) scale(1.03)}
 .explore-next:focus-visible{outline:2px solid #fff;outline-offset:3px}
