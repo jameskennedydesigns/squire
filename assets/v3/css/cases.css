@@ -1,5 +1,5 @@
-/* Project pages: the case-study overlay (assets/v2/js/cases.js). The page ground follows the site's theme; picture pairs
-   sit on full-bleed black. Sizes run on a 12-column grid with a gutter that grows with the window. */
+/* Project pages: the case-study overlay (assets/v2/js/cases.js). The page ground follows the site's theme; pictures sit
+   in rows of one, two or three. Sizes run on a 12-column grid with a gutter that grows with the window. */
 .case-studies{
   --g:max(20px,2.0833vw);
   --t-xs:max(10px,.8333vw); --t-sm:max(13px,1.25vw); --t-md:max(18px,1.9792vw); --t-lg:max(24px,3.5417vw); --t-xl:max(58px,12.5vw);
@@ -47,19 +47,20 @@
 .cp-statement{margin-top:2em;color:var(--cp-dim)}
 
 /* pictures: a frame that clips, a layer that drifts, a layer that settles */
-.cp-media{padding:18vh 0}
+.cp-media{--pt:9vh;position:relative;padding:var(--pt) 0;row-gap:var(--g);align-items:start}
+.cp-media:has(+.cp-media){padding-bottom:0}
+.cp-media+.cp-media{--pt:var(--g)}
 .cp-m{position:relative;margin:0;overflow:hidden;background:#0001}
 .cp-m-par{position:absolute;left:0;top:-5%;width:100%;height:110%;will-change:transform}
 .cp-m-in{width:100%;height:100%}
 .cp-m :is(img,video){display:block;width:100%;height:100%;object-fit:cover}
-.cp-right{grid-column:7/span 5;aspect-ratio:4/5}
-.cp-left{grid-column:2/span 5;aspect-ratio:4/5}
-.cp-wide{grid-column:3/span 8;aspect-ratio:16/10}
-.cp-dark{background:var(--cp-black);row-gap:30vh;padding:30vh var(--g)}
-.cp-dark .cp-m{background:#ffffff0d}
-.cp-d1{grid-column:2/span 5;aspect-ratio:4/5}
-.cp-d2{grid-column:7/span 5;aspect-ratio:4/5}
-.cp-dark .cp-d2:only-child{grid-column:2/span 5}
+/* a row is one full-width 16:9 picture, two side by side, three side by side, or three staggered */
+.cp-full .cp-c{grid-column:1/-1;aspect-ratio:16/9}
+.cp-pair .cp-c{grid-column:span 6;aspect-ratio:4/3}
+.cp-trio .cp-c{grid-column:span 4;aspect-ratio:4/5}
+.cp-stagger .cp-c{grid-column:span 4;aspect-ratio:4/5}
+.cp-stagger .cp-c:nth-of-type(2){margin-top:14vw}
+.cp-stagger .cp-c:nth-of-type(3){margin-top:7vw}
 
 /* the case study's words between the pictures */
 .cp-text{padding:14vh var(--g)}
@@ -114,13 +115,12 @@
   .cp-year{grid-column:1/span 4}
   .cp-features{grid-column:1/span 2;margin-top:40px}
   .cp-desc{grid-column:1/span 4;margin-top:40px}
-  .cp-media{padding:10vh 0}
-  .cp-right{grid-column:2/span 3}
-  .cp-left{grid-column:1/span 3}
-  .cp-wide{grid-column:1/span 4}
-  .cp-dark{row-gap:14vh;padding:16vh var(--g)}
-  .cp-d1{grid-column:1/span 3}
-  .cp-d2,.cp-dark .cp-d2:only-child{grid-column:2/span 3}
+  .cp-media{--pt:6vh}
+  .cp-pair .cp-c{grid-column:span 2}
+  .cp-trio .cp-c,.cp-stagger .cp-c{grid-column:span 2}
+  .cp-trio .cp-c:first-of-type,.cp-stagger .cp-c:first-of-type{grid-column:1/-1;aspect-ratio:4/3}
+  .cp-stagger .cp-c:nth-of-type(2){margin-top:0}
+  .cp-stagger .cp-c:nth-of-type(3){margin-top:12vw}
   .cp-text{padding:9vh var(--g)}
   .cp-text>.cp-label,.cp-text-body{grid-column:1/span 4}
   .cp-text>.cp-label{margin-bottom:1.2em}

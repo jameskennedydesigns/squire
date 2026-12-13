@@ -81,7 +81,8 @@ export const PROJECTS = (S.projects || []).slice(0, 7).map((p, index) => {
     resultsIntro: c.resultsIntro || '', credits: c.credits || '', more: c.more || '', refs: c.refs || '',
     liveUrl: c.liveUrl || '', sourceUrl: c.sourceUrl || '',
     stats: [1, 2, 3, 4].map(i => ({ n: i, value: c[`stat${i}Value`], label: c[`stat${i}Label`] })).filter(s => s.value),
-    media, mediaKeys, freeKeys
+    media, mediaKeys, freeKeys,
+    layout: split(c.layout)          // how each row of pictures is set: full, pair, trio or stagger
   };
 });
 

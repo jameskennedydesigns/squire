@@ -2,7 +2,7 @@
 // 120% and dimming as it goes. On opening, the page scrolls itself up to show the big title, whose lines slide up out of a
 // mask; scrolling on, the title pins to the top and shrinks to a small header that inverts over whatever runs beneath it.
 // Below it a 12-column band (year, services, summary), then pictures that open like a curtain and drift against the scroll,
-// set between the case study's words, some on full-bleed black, and the next project last, with a label that follows the
+// set between the case study's words in rows of one, two or three, and the next project last, with a label that follows the
 // pointer. The wheel is smoothed. No pixel or glitch effects.
 import { PROJECTS, still, isVideo, BRAND, CASE } from './data.js';
 import { retryAsVideo } from './motion.js';
@@ -44,8 +44,14 @@ const textModule = (label, labelKey, body, bodyKey, extra = '') => body ? `<sect
       <div class="cp-text-body"><p class="cp-copy" data-rv="lines"${cv(bodyKey)}>${esc(body)}</p>${extra}</div>
     </section>` : '';
 
-// the order pictures are laid out in, repeating: one on the right, a pair on black, one wide, one on the left, …
-const LAYOUT = ['right', 'dark', 'wide', 'left', 'dark', 'wide'];
+// How a row of pictures is set, chosen per row in the Site Editor (case.layout, a comma list): one full-width 16:9
+// picture, two side by side, three side by side, or three staggered. Rows left unset alternate full and pair.
+export const ROW_MODES = { full: 1, pair: 2, trio: 3, stagger: 3 };
+const ROW_NAMES = { full: '1 · 16:9', pair: '2 side by side', trio: '3 side by side', stagger: 'Staggered' };
+export const rowMode = (layout, n) => ROW_MODES[layout[n]] ? layout[n] : n % 2 ? 'pair' : 'full';
+// the Site Editor's switch above each row (its clicks are taken by the editor)
+const rowSwitch = (n, mode) => EDITING ? `<div class="cp-lay" role="group" aria-label="Row layout">${Object.keys(ROW_MODES).map(m =>
+  `<button type="button" data-cv-layout="${m}" data-row="${n}" aria-pressed="${m === mode}">${ROW_NAMES[m]}</button>`).join('')}</div>` : '';
 
 function page(p, i) {
   const alt = n => `${p.title} — ${n}`;
@@ -59,15 +65,21 @@ function page(p, i) {
     textModule(p.resultsIntro || CASE.outcome, p.resultsIntro ? '@case:resultsIntro' : 'scenes.case.outcome', p.outcome, '@case:outcome', stats),
     ...sections(p.more).map(s => textModule(s.head, '', s.body, '@case:more')),
   ].filter(Boolean);
-  const rows = [];
+  const rows = [], used = new Set();
   let n = 0;
   while (pics.length || texts.length) {
     if (pics.length) {
-      const kind = LAYOUT[n % LAYOUT.length], from = n % 2 ? 'left' : 'right';
-      if (kind === 'dark') {
-        const a = pics.shift(), b = pics.shift();
-        rows.push(`<section class="cp-media cp-dark cp-grid">${picture(a, 'cp-d1', alt('detail'), 'right')}${b ? picture(b, 'cp-d2', alt('detail'), 'left') : ''}</section>`);
-      } else rows.push(`<section class="cp-media cp-grid">${picture(pics.shift(), 'cp-' + kind, alt('showcase'), from)}</section>`);
+      const mode = rowMode(p.layout, n);
+      const row = pics.splice(0, ROW_MODES[mode]);
+      // while editing, a row short of pictures shows its empty slots so it can be filled
+      if (EDITING) while (row.length < ROW_MODES[mode]) {
+        const key = p.freeKeys.find(k => !used.has(k) && !row.some(x => x.key === k) && !pics.some(x => x.key === k));
+        if (!key) break;
+        row.push({ src: '', key });
+      }
+      row.forEach(x => used.add(x.key));
+      const k = row.length, set = k === 1 ? 'full' : mode === 'stagger' && k === 3 ? 'stagger' : k === 2 ? 'pair' : 'trio';
+      rows.push(`<section class="cp-media cp-grid cp-${set}" data-row="${n}">${rowSwitch(n, mode)}${row.map((x, j) => picture(x, 'cp-c', alt(set === 'full' ? 'showcase' : 'detail'), j % 2 ? 'left' : 'right')).join('')}</section>`);
       n++;
     }
     if (texts.length) rows.push(texts.shift());
@@ -328,7 +340,6 @@ export function createCases(onBack, onOpen) {
       page, body: page.querySelector('.cp-body'), head: page.querySelector('.cp-head'),
       title: tag(page.querySelector('.cp-title')), cat: tag(page.querySelector('.cp-cat')),
       heroMedia: tag(page.querySelector('.cp-hero-media')), shade: tag(page.querySelector('.cp-shade')),
-      darks: [...page.querySelectorAll('.cp-dark')],
       pars: [...page.querySelectorAll('.cp-m')].map(fig => ({ fig, par: fig.querySelector('.cp-m-par') })).filter(m => m.par && tag(m.par)),
     };
     const hero = page.querySelector('.cp-hero');
@@ -396,11 +407,9 @@ export function createCases(onBack, onOpen) {
     if (v.closest('.cp-hero')) visibleVideos.add(v);
     media();
   });
-  // whether the strip under the header is dark (the cover, or a black section), for the header's colour
+  // whether the strip under the header is dark (the cover), for the header's colour
   function navDark() {
-    if (!S) return false;
-    if (!S.bare && root.scrollTop < S.bodyTop - 60) return true;
-    return S.darks.some(d => { const r = d.getBoundingClientRect(); return r.top < 50 && r.bottom > 30; });
+    return !!S && !S.bare && root.scrollTop < S.bodyTop - 60;
   }
   return { start, reset, navDark, setPaused() { media(); } };
 }

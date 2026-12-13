@@ -1421,7 +1421,11 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
       a[data-project],a[data-project-link]{cursor:pointer!important}
       .spotlight,.entry-spotlight,.button-pixels{display:none!important}
       .cv-dims{position:fixed;z-index:2147483647;pointer-events:none;padding:5px 8px;border-radius:6px;background:#2f6fed;color:#fff;font:600 11px/1 -apple-system,BlinkMacSystemFont,Inter,sans-serif;letter-spacing:.01em;white-space:nowrap;font-variant-numeric:tabular-nums;box-shadow:0 4px 14px #0003}
-      .cv-dims-box{position:fixed;z-index:2147483646;pointer-events:none;outline:2px dashed #2f6fed;outline-offset:-2px}`;
+      .cv-dims-box{position:fixed;z-index:2147483646;pointer-events:none;outline:2px dashed #2f6fed;outline-offset:-2px}
+      .cp-lay{position:absolute;z-index:4;left:calc(var(--g) + 12px);top:calc(var(--pt) + 12px);display:flex;gap:2px;padding:3px;border-radius:9px;background:#fff;box-shadow:0 6px 20px #0004;pointer-events:auto}
+      .cp-lay button{all:unset;cursor:pointer!important;padding:7px 10px;border-radius:6px;color:#1d1d1f;font:600 11px/1 -apple-system,BlinkMacSystemFont,Inter,sans-serif;white-space:nowrap}
+      .cp-lay button:hover{background:#2f6fed1a}
+      .cp-lay button[aria-pressed=true]{background:#2f6fed;color:#fff}`;
     document.head.append(st);
     const slugOf = el => { const h = el.closest('[data-cv-p]'); return h ? h.dataset.cvP : null; };
     // the picture under a point: a marked element, or a card drawn in WebGL (the site answers __cvPick)
@@ -1441,6 +1445,7 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
       hoverRaf = 0;
       const p = hoverAt; if (!p) return;
       const t = document.elementFromPoint(p.x, p.y);
+      if (t && t.closest && t.closest('.cp-lay')) { dims.hidden = dimsBox.hidden = true; return; }
       const overText = t && t.closest && t.closest('[data-cv]');
       const hit = !overText || (t.closest('[data-cv-img]') && !t.closest('[data-cv-img]').contains(overText)) ? imageAt(p.x, p.y, t) : null;
       dims.hidden = dimsBox.hidden = !hit;
@@ -1465,6 +1470,8 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
       e.preventDefault(); e.stopPropagation();
       if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;   // that was a drag
       if (P.popOpen()) { P.closePop(); return; }
+      const lay = t.closest('[data-cv-layout]');
+      if (lay) { P.setLayout(slugOf(lay), +lay.dataset.row, lay.dataset.cvLayout); return; }
       const txt = t.closest('[data-cv]'), img = t.closest('[data-cv-img]');
       if (txt && (!img || img.contains(txt))) { P.editText(txt.dataset.cv, slugOf(txt), txt); return; }
       const hit = imageAt(e.clientX, e.clientY, t);
@@ -1509,6 +1516,16 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
       return ref === undefined ? '' : displayUrl(ref);
     },
     hideImage(kind, key) { imgSet(kind, key, ''); scheduleSave(); refreshCounts(); },
+    // a project page's row of pictures: one full-width 16:9, two or three side by side, or three staggered
+    setLayout(slug, row, mode) {
+      const MODES = ['full', 'pair', 'trio', 'stagger'];
+      const i = state.site.projects.findIndex(p => p.slug === slug); if (i < 0 || !MODES.includes(mode)) return;
+      const list = String((state.site.projects[i].case || {}).layout || '').split(',').map(x => x.trim());
+      for (let n = 0; n <= row; n++) if (!MODES.includes(list[n])) list[n] = n % 2 ? 'pair' : 'full';   // the rows before keep how they look
+      list[row] = mode;
+      setPath(`projects.${i}.case.layout`, list.join(','));
+      scheduleSave(); refreshCounts(); cvLoad(true);
+    },
     setGallery(n) { setPath(`projects.${projIndex()}.case.galleryCount`, String(n)); scheduleSave(); refreshCounts(); render(); cvLoad(); },
     setSecImages(n, k) { setPath(`projects.${projIndex()}.case.image${n}Count`, String(k)); scheduleSave(); refreshCounts(); render(); cvLoad(); },
     go(href) {
