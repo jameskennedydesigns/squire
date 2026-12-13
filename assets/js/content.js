@@ -236,6 +236,38 @@ window.CONTENT = {
         "summary": "Making a breakthrough material understandable: a multi-year brand engagement connecting carbon-negative construction with new possibilities for the ocean.",
         "title": "Partanna",
         "year": "2022–2025"
+      },
+      {
+        "case": {
+          "approach": "Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.",
+          "approach2": "Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.",
+          "challenge": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.",
+          "credits": "Lorem ipsum dolor sit amet.",
+          "liveUrl": "",
+          "more": "## Lorem ipsum\nUt enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.\n\n## Dolor sit amet\nSed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.",
+          "outcome": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.",
+          "outcome2": "Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.",
+          "refs": "",
+          "resultsIntro": "Lorem ipsum",
+          "sourceUrl": "",
+          "stat1Label": "Lorem ipsum dolor sit amet",
+          "stat1Value": "00",
+          "stat2Label": "Consectetur adipiscing elit",
+          "stat2Value": "00%",
+          "stat3Label": "Sed do eiusmod tempor",
+          "stat3Value": "0×",
+          "stat4Label": "Ut labore et dolore magna",
+          "stat4Value": "0000",
+          "statement": "Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+        },
+        "disc": "",
+        "image": "",
+        "services": "Lorem Ipsum, Dolor Sit, Amet Consectetur, Adipiscing Elit",
+        "shape": "portrait",
+        "slug": "aarp",
+        "summary": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
+        "title": "AARP",
+        "year": ""
       }
     ],
     "role": "Design Engineer",
