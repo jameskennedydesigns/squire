@@ -1,12 +1,12 @@
 // Numbers + Explore work. A dark window onto the work rises beside the numbers
 // line, then opens out to fill the screen. Inside it the work is an endless
 // field: drag (or swipe) any way and it keeps going; every piece opens its
-// project. The field is seen through a distortion that changes as you scroll:
-// a bend, then a prism, then a flare, then a tunnel, each drawing the pictures
-// out into split-colour rays the way light does through glass. A fast throw
-// draws them out along the way it goes.
+// project. The field is seen through a prism that draws the pictures out
+// towards the edges into split-colour rays, the way light does through glass.
+// A fast throw draws them out along the way it goes.
 // Without WebGL (and in the Site Editor's Edit mode) the same field shows flat.
 import { t, lines, esc, thumb, mediaHTML, deal, rng, clamp, lerp, span, EDITING } from './content.js';
+const smooth = v => v * v * (3 - 2 * v);
 
 const VERT = `attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
 const FRAG = `precision highp float;
@@ -18,6 +18,10 @@ uniform vec2 period;   // the field repeats every period page pixels
 uniform vec2 off;      // where the field is: page pixels
 uniform vec3 dFlare, dPrism, dBend, dTunnel;
 uniform vec2 throwV;   // how fast it is being thrown, page pixels a second
+uniform vec2 warp;     // the way out: every point pulled towards the middle (k) and seen nearer (z), drawn out into rays
+uniform float whiten;  // and gone to the paper
+uniform float burst;   // the burst of coloured light the phone comes through
+uniform float lift;    // the rushing field turns to pastel light rather than dark as it goes
 
 float ease(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 // red at 0, through green, to blue at 1, mostly white
@@ -32,6 +36,17 @@ void main() {
   vec2 size = win.zw;
   vec2 q = (px - win.xy) / size;
   float aspect = size.x / size.y;
+  // a point at radius r from the middle is seen at r / sqrt(1 + k²r²), z times nearer: all round the middle is
+  // drawn out into rays
+  float rayed = 0.0, warped = 0.0;
+  if (warp.x > 0.0 || warp.y != 1.0) {
+    vec2 b = (q - 0.5) * vec2(aspect, 1.0);
+    float r = length(b), kr = warp.x * r;
+    float len = r / sqrt(1.0 + kr * kr) / warp.y;
+    rayed = kr * kr / (1.0 + kr * kr);
+    warped = len;
+    q = 0.5 + (r > 0.0 ? b / r * len : vec2(0.0)) / vec2(aspect, 1.0);
+  }
   vec2 m = q - 0.5;
   float corner = (aspect * aspect + 1.0) / 4.0;
   // where this pixel takes its colour from: across its lane for a flare, then bent out, then in
@@ -51,16 +66,18 @@ void main() {
     q = 0.5 + b * (back / sqrt(1.0 + (back * back - 1.0) / inner * dot(s, s)));
   }
   // and how far it is drawn out: from the middle for a prism, a bend and a tunnel, across the lane for a flare
-  float rim = max(abs(2.0 * m.x), abs(2.0 * m.y));
-  float outward = size.x * (
-    dPrism.z * ease((rim - (1.0 - dPrism.y)) / max(dPrism.y, 1e-4)) +
-    dBend.z * ease((rim - (1.0 - dBend.y)) / max(dBend.y, 1e-4)) +
-    dTunnel.z * ease((rim - (1.0 - dTunnel.y)) / max(dTunnel.y, 1e-4)));
+  // measured on an ellipse fitted to the frame and eased from the very middle, so the drawing-out has no edge
+  // anywhere: no clean rectangle left in the middle, no corner lines
+  float rim = length(2.0 * m);
+  float soft = clamp((rim - 0.08) / 1.25, 0.0, 1.0);
+  soft = soft * soft * soft * (soft * (soft * 6.0 - 15.0) + 10.0);
+  float outward = size.x * soft * (dPrism.z + dBend.z + dTunnel.z);
   float across = size.x * dFlare.z * lane;
   vec2 p = q * size, c = p - 0.5 * size;
   float dist = length(c);
   vec2 dir = dist > 0.0 ? c / dist : vec2(0.0);
   float shorter = min(size.x, size.y);
+  outward += size.y * 0.42 * rayed * warped;
   vec2 stretch = dir * outward + vec2(0.0, m.y < 0.0 ? -across : across);
   // thrown: drawn out along the way it goes, laid end to end with the rest
   float speed = length(throwV);
@@ -88,17 +105,29 @@ void main() {
   }
   // a little darker towards the rim, as through a lens
   colour *= mix(1.0, 0.82, ease(rim - 0.55) * clamp(dBend.x + dTunnel.x, 0.0, 1.0));
+  vec3 paper = vec3(0.961, 0.961, 0.969);
+  colour = mix(colour, colour * 0.25 + 0.78, lift);
+  colour = mix(colour, paper, whiten);
+  if (burst > 0.0) {
+    // light breaking through: rays from the middle, white at the heart, the colours parting along each ray
+    vec2 o = (px - win.xy - 0.5 * size) / min(size.x, size.y);
+    float r = length(o), a = atan(o.y, o.x);
+    float bands = 0.5 + 0.5 * sin(a * 3.0 + 1.3) * sin(a * 7.0 - 0.6) + 0.25 * sin(a * 17.0 + 2.0);
+    float reachOut = smoothstep(0.08, 0.9, r) * (1.0 - smoothstep(0.9, 1.6, r) * 0.4);
+    vec3 hue = spectrum(fract(a / 6.2831853 * 2.0 + r * 0.8));
+    hue = mix(vec3(1.0), clamp(hue * 1.3 - 0.12, 0.0, 1.0), 0.9);
+    float k = burst * clamp(bands, 0.0, 1.0) * reachOut;
+    colour = mix(colour, hue * mix(1.0, 0.72, smoothstep(0.3, 1.2, r)), k);
+  }
   colour += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
   gl_FragColor = vec4(colour, 1.0);
 }`;
 
 // how the distortion changes as the field goes by (the share of the way through the section)
 const LOOKS = { bend: { reach: 45, smear: 18, split: 12 }, prism: { reach: 55, smear: 30, split: 40 }, flare: { reach: 42, smear: 44, split: 32 }, tunnel: { reach: 45, smear: 10, split: 6 } };
+// the work is seen through the prism alone: it comes up as the window opens and breathes as you scroll on
 const MODES = [
-  { mode: 'bend', keys: [[0, 0], [.3, 190], [.45, 137]] },
-  { mode: 'prism', keys: [[.45, 163], [.54, 219], [.62, 159]] },
-  { mode: 'flare', keys: [[.62, 203], [.71, 260], [.8, 187]] },
-  { mode: 'tunnel', keys: [[.8, 88], [.9, 120], [1, 87]] }
+  { mode: 'prism', keys: [[0, 120], [.2, 190], [.45, 219], [.7, 163], [1, 200]] }
 ];
 const BLENDS = .08;
 const quintic = x => { const t = clamp(x); return t * t * t * (t * (6 * t - 15) + 10); };
@@ -108,7 +137,7 @@ const keyed = (keys, e) => {
   return keys[keys.length - 1][1];
 };
 function looksAt(e) {
-  const out = {};
+  const out = { bend: [0, 0, 0], prism: [0, 0, 0], flare: [0, 0, 0], tunnel: [0, 0, 0] };
   MODES.forEach((md, r) => {
     const from = r === 0 ? -Infinity : md.keys[0][0], next = MODES[r + 1], to = next ? next.keys[0][0] : Infinity;
     const w = (r === 0 ? 1 : quintic((e - from + BLENDS / 2) / BLENDS)) * (1 - (next ? quintic((e - to + BLENDS / 2) / BLENDS) : 0));
@@ -131,6 +160,7 @@ function sourceOf(lx, ly, aspect, L) {
   }
   return [qx, qy];
 }
+const PI = Math.PI;
 const pot = n => { let p = 1; while (p < n) p *= 2; return p; };
 const wrap = (v, n) => ((v % n) + n) % n;
 
@@ -201,7 +231,7 @@ export function createExplore(stage, { open }) {
       const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-      ['tex', 'res', 'dpr', 'win', 'period', 'off', 'dFlare', 'dPrism', 'dBend', 'dTunnel', 'throwV'].forEach(n => { U[n] = gl.getUniformLocation(prog, n); });
+      ['tex', 'res', 'dpr', 'win', 'period', 'off', 'dFlare', 'dPrism', 'dBend', 'dTunnel', 'throwV', 'warp', 'whiten', 'burst', 'lift'].forEach(n => { U[n] = gl.getUniformLocation(prog, n); });
       texObj = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, texObj);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([11, 11, 12]));
       paintCanvas = document.createElement('canvas');
@@ -305,7 +335,7 @@ export function createExplore(stage, { open }) {
     ? { x: 16, y: vh * .14, w: vw - 32, h: vh * .42 }
     : { x: vw * .0444, y: vh * .117, w: vw * .524, h: vh * .78 };
 
-  let E = {}, state = { x: 0, y: 0, w: 1, h: 1, look: looksAt(0), off: [0, 0] }, throwV = [0, 0];
+  let E = {}, state = { x: 0, y: 0, w: 1, h: 1, look: looksAt(0), out: null, off: [0, 0] }, throwV = [0, 0];
   function update(T, time, dt, tl) {
     E = tl;
     // numbers
@@ -319,13 +349,15 @@ export function createExplore(stage, { open }) {
       nums.style.transform = `translateX(${out * 60}px)`;
     }
     // the window
-    const on = T > E.numbers - .35 && T < E.message + .9;
+    const on = T > E.numbers - .35 && T < E.message + .35;
     root.classList.toggle('on', on);
     if (!on) { drag.on = false; open01 = 0; return; }
     const P = panel();
     const rise = span(T, E.numbers - .35, E.numbers + .15, v => 1 - Math.pow(1 - clamp(v), 3));
     const grow = span(T, E.expand, E.expand + .8);
-    const leave = span(T, E.message - .1, E.message + .7);
+    // the way out: the field is drawn into rays and goes to the paper, then light breaks through for the phone
+    const leave = span(T, E.message - 1.1, E.message - .45);
+    const out = { k: 16 * leave * leave, z: 1 + 1.8 * leave * leave, lift: Math.pow(span(T, E.message - 1.0, E.message - .6), 1.5), whiten: smooth(span(T, E.message - .78, E.message - .52)), burst: Math.sin(PI * span(T, E.message - .7, E.message + .25)) };
     open01 = grow * (1 - leave);
     root.classList.toggle('open', open01 > .5);
     const x = lerp(P.x, 0, grow), w = lerp(P.w, vw, grow);
@@ -334,7 +366,8 @@ export function createExplore(stage, { open }) {
     win.style.setProperty('--ct', y.toFixed(1) + 'px'); win.style.setProperty('--cl', x.toFixed(1) + 'px');
     win.style.setProperty('--cr', (vw - x - w).toFixed(1) + 'px'); win.style.setProperty('--cb', Math.max(0, vh - y - h).toFixed(1) + 'px');
     win.style.setProperty('--cround', round.toFixed(1) + 'px');
-    root.style.transform = leave ? `translateY(${(-leave * vh).toFixed(1)}px)` : '';
+    root.classList.toggle('leaving', leave > 0);
+    root.style.opacity = !gl || !painted ? String(1 - leave) : '';
     // the glide after a throw
     const step = Math.min(dt, .05);
     if (!drag.on && (drag.vx || drag.vy)) {
@@ -347,14 +380,14 @@ export function createExplore(stage, { open }) {
     const ease = 1 - Math.exp(-step * 14);
     throwV = [lerp(throwV[0], still ? 0 : drag.vx, ease), lerp(throwV[1], still ? 0 : drag.vy, ease)];
     // the field drifts up as you scroll through, and sits wherever you have dragged it
-    const sp = clamp((T - E.expand - .3) / (E.message - E.expand - .3));
+    const sp = clamp((T - E.expand - .3) / (E.message - 1.1 - E.expand - .3));
     const drift = (T - E.expand) * vh * .55;
     const look = looksAt(sp);
     for (const k in look) { look[k][0] *= grow; look[k][2] *= grow; }
-    title.style.opacity = span(T, E.expand + .45, E.expand + .85);
+    title.style.opacity = span(T, E.expand + .45, E.expand + .85) * (1 - span(T, E.message - 1.15, E.message - .85));
     title.style.transform = `translateY(${(1 - span(T, E.expand + .45, E.expand + .85)) * 30}px)`;
     hint.style.opacity = span(T, E.expand + .6, E.expand + .9) * (1 - leave);
-    state = { x, y, w, h, look, off: [drag.ox + (PW - vw) / 2, drag.oy + drift] };
+    state = { x, y, w, h, look, out, off: [drag.ox + (PW - vw) / 2, drag.oy + drift] };
     // flat field: same window, the block shifted (it repeats, so a shift past its size starts over)
     if (!gl || !painted) {
       const z = w / vw, ox = Math.min(wrap(state.off[0], PW), Math.max(0, PW - vw)), oy = Math.min(wrap(state.off[1], PH), Math.max(0, PH - vh));
@@ -373,6 +406,8 @@ export function createExplore(stage, { open }) {
     gl.uniform2f(U.off, wrap(state.off[0], PW), wrap(state.off[1], PH));
     gl.uniform3f(U.dFlare, ...L.flare); gl.uniform3f(U.dPrism, ...L.prism); gl.uniform3f(U.dBend, ...L.bend); gl.uniform3f(U.dTunnel, ...L.tunnel);
     gl.uniform2f(U.throwV, throwV[0], throwV[1]);
+    const o = state.out || { k: 0, z: 1, whiten: 0, burst: 0, lift: 0 };
+    gl.uniform2f(U.warp, o.k, o.z); gl.uniform1f(U.whiten, o.whiten); gl.uniform1f(U.burst, o.burst); gl.uniform1f(U.lift, o.lift);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
@@ -384,8 +419,27 @@ export function createExplore(stage, { open }) {
     const px = wrap(qx * state.w + state.off[0], PW), py = wrap(qy * state.h + state.off[1], PH);
     return tiles.findIndex(p => px >= p.x && px <= p.x + p.w && py >= p.y && py <= p.y + p.h);
   }
+  // where the window and the pieces in it are while it rises beside the numbers (before it opens out):
+  // the brands stack's cards fall into these places
+  function placesAt(T, tl) {
+    if (!tiles.length) return null;
+    const P = panel();
+    const rise = span(T, tl.numbers - .35, tl.numbers + .15, v => 1 - Math.pow(1 - clamp(v), 3));
+    const x = P.x, y = P.y + (1 - rise) * vh * .95, w = P.w, h = P.h;
+    const ox = wrap(drag.ox + (PW - vw) / 2, PW), oy = wrap(drag.oy + (T - tl.expand) * vh * .55, PH);
+    const out = [];
+    for (const p of tiles) for (let kx = -1; kx <= 1; kx++) for (let ky = -1; ky <= 1; ky++) {
+      const l = p.x + kx * PW - ox, t = p.y + ky * PH - oy;
+      const seen = Math.max(0, Math.min(w, l + p.w) - Math.max(0, l)) * Math.max(0, Math.min(h, t + p.h) - Math.max(0, t));
+      if (seen < .45 * p.w * p.h) continue;
+      out.push({ x: x + l, y: y + t, w: p.w, h: p.h, src: p.it.src, slug: p.it.slug });
+    }
+    // the middle of the window first
+    out.sort((a, b) => Math.hypot(a.x + a.w / 2 - x - w / 2, a.y + a.h / 2 - y - h / 2) - Math.hypot(b.x + b.w / 2 - x - w / 2, b.y + b.h / 2 - y - h / 2));
+    return { win: { x, y, w, h, round: vw < 900 ? 18 : 24 }, tiles: out };
+  }
   // keyboard: the flat tiles stay focusable links under the lens
   tilesEl.addEventListener('focusin', e => { const a = e.target.closest('.tile'); if (a) nameEl.textContent = a.getAttribute('aria-label'); });
 
-  return { layout, update };
+  return { layout, update, placesAt };
 }

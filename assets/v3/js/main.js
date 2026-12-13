@@ -29,8 +29,9 @@ function timeline() {
   const brands = { start: list.end + .35, end: list.end + 2.55 };
   const numbers = brands.end - .05;
   const expand = numbers + 1.45;
-  const message = expand + 3.4;
-  const total = message + 1.15;
+  // the work gets room to be dragged about, then a full screen to clear before the phone comes
+  const message = expand + 4.3;
+  const total = message + 1.6;
   return { hero, over, list, brands, numbers, expand, message, total };
 }
 const TL = timeline();
@@ -52,6 +53,8 @@ scenes.push(createHero(stage, { open, cards: !gl }));
 const list = createList(stage, { open, fields: !gl }); scenes.push(list);
 const brands = createBrands(stage, { open, stack: !gl }); scenes.push(brands);
 const explore = createExplore(stage, { open }); scenes.push(explore);
+// the brands stack falls into the explore window as it rises beside the numbers
+if (deck) deck.setPlaces(T => explore.placesAt(T, { numbers: TL.numbers, expand: TL.expand }));
 const message = createMessage(stage, { toTop }); scenes.push(message);
 // each scene gets its own slice of the timeline
 const SLICE = new Map([[list, TL.list], [brands, TL.brands], [explore, { numbers: TL.numbers, expand: TL.expand, message: TL.message }], [message, { message: TL.message }]]);
@@ -116,7 +119,7 @@ function frame(now) {
   T = still ? target : T + (target - T) * (1 - Math.exp(-dt * 9));
   if (Math.abs(target - T) < .0004) T = target;
   for (const s of scenes) s.update(T, time, dt, SLICE.get(s) || TL);
-  nav.classList.toggle('on-dark', T > TL.expand + .55 && T < TL.message + .35);
+  nav.classList.toggle('on-dark', T > TL.expand + .55 && T < TL.message - .7);
   ruler.draw();
   if (running) requestAnimationFrame(frame);
 }

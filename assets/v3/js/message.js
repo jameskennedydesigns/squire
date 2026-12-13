@@ -1,6 +1,7 @@
 // Send me a message: the phone turns in, showing an iMessage thread. The visitor
 // texts their email, then what they need; an automatic reply comes back and the
-// message is sent (to SITE.contactEndpoint when set, else through their mail app).
+// message is emailed through the site's own endpoint (api/contact.js, which sends with Resend),
+// or SITE.contactEndpoint when one is set. It never opens the visitor's mail app.
 import { t, image, esc, thumb, mediaHTML, SITE, EMAIL, SOCIALS, NAME, clamp, span, EDITING } from './content.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -8,6 +9,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export function createMessage(stage, { toTop }) {
   const root = stage.querySelector('.message');
   const phone = root.querySelector('.phone'), glow = root.querySelector('.phone-glow');
+  const ghosts = [...root.querySelectorAll('.phone-ghost')];
   const thread = root.querySelector('.ios-thread'), form = root.querySelector('.ios-compose');
   const input = root.querySelector('.ios-input'), send = root.querySelector('.ios-send');
   const prompt = root.querySelector('.message-prompt'), titleEl = root.querySelector('.message-title');
@@ -17,6 +19,8 @@ export function createMessage(stage, { toTop }) {
   const fm = thumb(face, 's');
   avatar.innerHTML = fm ? mediaHTML(fm, '') : `<span style="display:grid;place-items:center;height:100%;color:#fff;font:600 1.3em/1 -apple-system,sans-serif">${esc((NAME || '?')[0])}</span>`;
   input.placeholder = t('scenes.message.placeholder');
+  prompt.style.opacity = 0;   // until the scroll brings it in (it has a fade, so it must not start shown)
+  root.querySelector('.message-foot').style.opacity = 0;
 
   // footer: socials, email, back to top
   root.querySelector('.foot-socials').innerHTML = SOCIALS.filter(s => s && s.href).map(s => `<li><a href="${esc(s.href)}" target="_blank" rel="noopener">${esc(s.label)}</a></li>`).join('');
@@ -31,8 +35,8 @@ export function createMessage(stage, { toTop }) {
   const scrollDown = () => { thread.scrollTop = thread.scrollHeight; };
   const bubble = (text, who) => { const li = document.createElement('li'); li.className = 'bubble ' + who; li.textContent = text; thread.append(li); scrollDown(); return li; };
   const note = html => { const li = document.createElement('li'); li.className = 'note'; li.innerHTML = html; thread.append(li); scrollDown(); return li; };
-  function setPrompt(key) {
-    const text = t(key);
+  function setPrompt(key, raw) {
+    const text = raw || t(key);
     prompt.classList.add('swap');
     setTimeout(() => { prompt.textContent = text; prompt.classList.remove('swap'); }, 220);
   }
@@ -60,17 +64,22 @@ export function createMessage(stage, { toTop }) {
       input.value = '';
       const delivered = deliver(visitor, value);
       await wait(700);
-      await reply(t('scenes.message.reply'));
-      const ok = await delivered;
-      if (ok === true) note('Delivered');
+      let ok = await delivered;
+      // the friendly reply only comes once the message has really gone
+      const done = () => { reply(t('scenes.message.reply')).then(() => note('Delivered')); setPrompt('scenes.message.prompt3'); };
+      if (ok) await done();
       else {
-        // no message service set up: hand it to the visitor's mail app, all filled in
-        const href = mailto(visitor, value);
-        const n = note(ok === 'mailto' ? 'Finish sending in your mail app. <button type="button">Open it again</button>' : 'Not delivered. <button type="button">Send by email</button>');
-        n.querySelector('button').addEventListener('click', () => { location.href = href; });
-        if (ok === 'mailto') location.href = href;
+        // not sent: say so in the thread and offer to try again (the message stays theirs to resend)
+        const n = note('Not delivered. <button type="button">Try again</button>');
+        const again = n.querySelector('button');
+        again.addEventListener('click', async () => {
+          again.disabled = true;
+          ok = await deliver(visitor, value);
+          if (ok) { n.remove(); done(); }
+          else { n.firstChild.textContent = 'Still not delivered. '; again.disabled = false; }
+        });
+        setPrompt('', 'Not sent yet');
       }
-      setPrompt('scenes.message.prompt3');
       busy = false;
       sent.dataset.sent = 'true';
     }
@@ -84,13 +93,11 @@ export function createMessage(stage, { toTop }) {
   }
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const subject = () => t('scenes.message.subject');
-  const mailto = (from, body) => `mailto:${EMAIL}?subject=${encodeURIComponent(subject())}&body=${encodeURIComponent(`${body}\n\n— ${from}`)}`;
   async function deliver(from, body) {
-    const endpoint = SITE.contactEndpoint;
-    if (!endpoint) return EMAIL ? 'mailto' : false;
+    const endpoint = SITE.contactEndpoint || '/api/contact';
     try {
-      const r = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ email: from, _replyto: from, message: body, _subject: subject() }) });
-      return r.ok ? true : false;
+      const r = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ email: from, _replyto: from, message: body, subject: subject(), _subject: subject() }) });
+      return r.ok;
     } catch (e) { return false; }
   }
   if (EDITING) {
@@ -101,18 +108,32 @@ export function createMessage(stage, { toTop }) {
   }
 
   let M = 18;
+  // the phone comes through the light: seen very near and soft, it pulls back into place while two more
+  // tumble past either side and go; then the title, then the rest
+  const out3 = v => 1 - Math.pow(1 - clamp(v), 3);
   function update(T, time, dt, tl) {
     M = tl.message;
-    const on = T > M - .3;
+    const on = T > M - .65;
     root.classList.toggle('on', on);
     if (!on) return;
-    const m = span(T, M - .2, M + .75, v => 1 - Math.pow(1 - clamp(v), 3));
-    const settle = 1 - m;
-    phone.style.transform = `translate3d(0,${(settle * 55).toFixed(2)}vh,0) rotateY(${(-settle * 78).toFixed(2)}deg) rotateZ(${(settle * 14).toFixed(2)}deg) rotateX(${(settle * 10).toFixed(2)}deg)`;
-    glow.style.opacity = (Math.sin(clamp(m * 1.1) * Math.PI) * .75).toFixed(3);
-    const tIn = span(T, M + .1, M + .55);
+    const e = span(T, M - .56, M + .45), k = out3(e);
+    const blur = (1 - Math.min(1, e / .8)) * 14;
+    phone.style.transform = `translate3d(0,${((1 - k) * 6).toFixed(2)}vh,0) scale(${(4.6 - 3.6 * k).toFixed(4)}) rotateY(${(-(1 - k) * 28).toFixed(2)}deg) rotateZ(${((1 - k) * 8).toFixed(2)}deg)`;
+    phone.style.filter = blur > .05 ? `blur(${blur.toFixed(2)}px)` : '';
+    phone.parentElement.style.opacity = Math.min(1, e / .12).toFixed(3);
+    const g = span(T, M - .22, M + .45), gk = g * g;
+    ghosts.forEach((el, i) => {
+      const s = i === 0 ? -1 : 1;
+      if (g <= 0 || g >= 1) { el.style.opacity = 0; return; }
+      el.style.opacity = (Math.min(1, g / .08) * (1 - span(g, .72, 1))).toFixed(3);
+      // they stand either side of the phone at first, nearly its size, then tumble away faster and faster
+      el.style.transform = `translate3d(${(s * (175 + 210 * gk)).toFixed(1)}%,${(s * (1 - g) * 5).toFixed(1)}%,0) scale(${(1.6 - .65 * out3(g)).toFixed(3)}) rotateY(${(s * (160 + 280 * g)).toFixed(1)}deg) rotateZ(${(s * (1 - g) * 10).toFixed(1)}deg)`;
+      el.style.filter = `blur(${((1 - out3(g)) * 4).toFixed(1)}px)`;
+    });
+    glow.style.opacity = 0;
+    const tIn = span(T, M + .4, M + .8);
     titleEl.style.opacity = tIn; titleEl.style.transform = `translateY(${(1 - tIn) * 40}px)`;
-    const rest = span(T, M + .45, M + .85);
+    const rest = span(T, M + .7, M + 1.05);
     prompt.style.opacity = rest;
     root.querySelector('.message-foot').style.opacity = rest;
   }

@@ -151,6 +151,7 @@ uniform vec3 uPaper;
 uniform vec4 uWake[8];   // the pointer's trail: where (canvas pixels, y up) and how fast (pixels a second)
 uniform vec2 uNose;
 uniform float uStirred;
+uniform float uClear;     // 1: no paper behind the sheets, what is under the canvas shows through
 varying vec2 vUv;
 
 vec4 tap(vec2 p) {
@@ -238,6 +239,12 @@ void main() {
     colour += 0.25 * exp(-dot(round, round)) * (parted - dot(parted, vec3(1.0 / 3.0))) / 1700.0;
   }
   float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 17.0, vec2(0.06711056, 0.00583715))));
+  if (uClear > 0.5) {
+    // the sheets alone, premultiplied, over whatever is under the canvas
+    float a = max(cover.r, max(cover.g, cover.b));
+    gl_FragColor = vec4(mix(seen.rgb, cover, light), a);
+    return;
+  }
   gl_FragColor = vec4(colour + (noise - 0.5) / 255.0, 1.0);
 }`;
 
@@ -261,7 +268,7 @@ const pot = v => Math.pow(2, Math.round(Math.log2(Math.max(2, v))));
 
 export function createStage(canvas, { still = false } = {}) {
   let gl = null;
-  try { gl = canvas.getContext('webgl', { antialias: true, alpha: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' }); } catch (e) { gl = null; }
+  try { gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' }); } catch (e) { gl = null; }
   if (!gl || !gl.getExtension('OES_standard_derivatives')) return null;
   let card, comp;
   try { card = program(gl, CARD_VS, CARD_FS); comp = program(gl, FULL_VS, COMP_FS); } catch (e) { console.warn('The cards fall back to plain pages:', e); return null; }
@@ -460,6 +467,7 @@ export function createStage(canvas, { still = false } = {}) {
     }
     gl.uniform4fv(C.u.uWake, wake);
     gl.uniform1f(C.u.uStirred, tr.length ? 1 : 0);
+    gl.uniform1f(C.u.uClear, fx.clear ? 1 : 0);
     const nose = fx.nose || [0, 0];
     gl.uniform2f(C.u.uNose, nose[0] * dpr, (H - nose[1]) * dpr);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

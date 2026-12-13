@@ -85,3 +85,20 @@ trb-wipe{position:absolute;top:0;left:0;width:101%;height:101%;z-index:1;pointer
   .case-return{margin-top:40px}
   .case-back{top:58px;left:16px}
 }
+/* Tilted picture rows: one full width, then two half width, alternating (tilt maths in cases.js) */
+.case-tilts{display:grid;gap:clamp(8px,1.6vw,24px);padding:14vh 4px}
+.case-tilts.half{grid-template-columns:1fr 1fr}
+.case-block.case-tilt{margin:0;overflow:visible;border-radius:0;background:none;perspective:900px}
+.case-tilts.full .case-tilt{aspect-ratio:16/9}
+.case-tilts.half .case-tilt{aspect-ratio:4/5}
+.case-tilt-card{position:relative;width:100%;height:100%;overflow:hidden;border-radius:.375rem;background:#ececec;will-change:transform,filter;backface-visibility:hidden}
+.case-tilt-card>img,.case-tilt-card>video{display:block;width:100%;height:100%;object-fit:cover;will-change:transform}
+.case-tilt.case-empty{outline:0;background:none}
+.case-tilt.case-empty .case-tilt-card{display:grid;place-items:center;background:#f1f1f1;outline:1px dashed #b9b9b9;outline-offset:-1px}
+.case-page>.case-paragraph{min-height:0;padding:10vh 58px}
+.case-page>.case-paragraph:nth-of-type(even){padding-left:50%}
+.case-page>.case-stats{margin:0 4px}
+@media (max-width:700px){
+  .case-tilts{padding:10vh 4px}
+  .case-page>.case-paragraph,.case-page>.case-paragraph:nth-of-type(even){padding:8vh 24px}
+}

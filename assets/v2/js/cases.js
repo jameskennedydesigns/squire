@@ -1,5 +1,5 @@
-// Case studies: a three-panel first screen, then edge-to-edge rows. Every
-// block rises 100px and resolves from a pixel mosaic as it scrolls into view.
+// Case studies: a three-panel first screen, then pictures that alternate one full width / two half width, tilting in and
+// out with the scroll, with the case study's words set between them. Text blocks rise 100px as they scroll into view.
 import { PROJECTS, still, isVideo, BRAND, CASE } from './data.js';
 import { retryAsVideo } from './motion.js';
 import { pixelCard, reducedMotion } from './effects.js';
@@ -23,9 +23,14 @@ function mediaTag(src, alt, eager = false) {
 // In the Site Editor's edit mode, empty image slots show as placeholders you can click to fill.
 const EDITING = !!(window.CV && window.CV.still);
 const slotName = key => key.replace(/^gallery(\d+)$/, 'Gallery image $1').replace(/^image(\d)$/, 'Extra image $1');
-const figure = (src, alt, key, cls = 'case-wide') => src
-  ? `<figure class="case-block ${cls}" data-cv-img="@pimg:${key}">${mediaTag(src, alt)}</figure>`
-  : EDITING && key ? `<figure class="case-block ${cls} case-empty" data-cv-img="@pimg:${key}"><span>Add image · ${esc(slotName(key))}</span></figure>` : '';
+// A tilting picture is a still frame (the figure, which the scroll is measured against) holding a card that moves.
+const figure = (src, alt, key, cls = 'case-wide', side) => {
+  const tilt = side !== undefined, side_ = tilt ? ` data-side="${side}"` : '';
+  const wrap = inner => tilt ? `<div class="case-tilt-card">${inner}</div>` : inner;
+  return src
+    ? `<figure class="case-block ${cls}"${side_} data-cv-img="@pimg:${key}">${wrap(mediaTag(src, alt))}</figure>`
+    : EDITING && key ? `<figure class="case-block ${cls} case-empty"${side_} data-cv-img="@pimg:${key}">${wrap(`<span>Add image · ${esc(slotName(key))}</span>`)}</figure>` : '';
+};
 const panel = (text, field, heading, headingKey) => text ? `<div class="case-block case-panel"><p data-cv="@case:${field}">${esc(text)}</p><h2 data-cv="${headingKey}">${esc(heading)}</h2></div>` : '';
 const paragraph = (text, field, label = '', labelKey = '') => text ? `<section class="case-block case-paragraph" ${field ? `data-cv="@case:${field}${labelKey ? ',' + labelKey : ''}"` : ''}>${label ? `<h2>${esc(label)}</h2>` : ''}<p>${esc(text)}</p></section>` : '';
 
@@ -38,26 +43,31 @@ const linkify = text => esc(text).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1"
 
 function page(p, i) {
   const m = p.media.map((src, j) => ({ src, key: p.mediaKeys[j] })), free = [...p.freeKeys];
-  const take = () => m.shift() || (EDITING && free.length ? { src: '', key: free.shift() } : {});
   const alt = n => `${p.title} — ${n}`;
-  const fig = (x, n, cls) => figure(x.src, alt(n), x.key, cls);
+  const fig = (x, n, cls, side) => figure(x.src, alt(n), x.key, cls, side);
   const cover = p.cover;
+  // Below the hero: one full-width picture, then a pair of half-width pictures, then full again, and so on, with the case
+  // study's words set between each group. Every picture tilts in and out with the scroll (see tilt() below).
+  const texts = [
+    paragraph(p.challenge, 'challenge', CASE.challenge, 'scenes.case.challenge'),
+    paragraph(p.approach, 'approach', CASE.approach, 'scenes.case.approach'),
+    paragraph(p.approach2, 'approach2', CASE.system, 'scenes.case.system'),
+    paragraph(p.outcome, 'outcome', p.resultsIntro || CASE.outcome, p.resultsIntro ? '@case:resultsIntro' : 'scenes.case.outcome')
+      + (p.stats.length ? `<div class="case-stats">${p.stats.map(s => `<div class="case-block case-stat" data-cv="@case:stat${s.n}Value,@case:stat${s.n}Label"><strong>${esc(s.value)}</strong><span>${esc(s.label)}</span></div>`).join('')}</div>` : ''),
+    ...sections(p.more).map(s => paragraph(s.body, 'more', s.head)),
+  ].filter(Boolean);
+  const pics = [];
+  while (m.length) pics.push(m.shift());
+  if (EDITING && free.length) pics.push({ src: '', key: free.shift() });   // room for one more
   const rows = [];
-  rows.push(fig(take(), 'showcase'));
-  const m1 = take();
-  rows.push(m1.src && p.challenge ? `<div class="case-row text-left">${panel(p.challenge, 'challenge', CASE.challenge, 'scenes.case.challenge')}${fig(m1, 'detail')}</div>` : panel(p.challenge, 'challenge', CASE.challenge, 'scenes.case.challenge') + fig(m1, 'detail'));
-  rows.push(fig(take(), 'showcase'));
-  rows.push(paragraph(p.approach, 'approach', CASE.approach, 'scenes.case.approach'));
-  rows.push(fig(take(), 'showcase'));
-  const m4 = take();
-  rows.push(m4.src && p.approach2 ? `<div class="case-row text-right">${fig(m4, 'detail')}${panel(p.approach2, 'approach2', CASE.system, 'scenes.case.system')}</div>` : fig(m4, 'detail') + panel(p.approach2, 'approach2', CASE.system, 'scenes.case.system'));
-  const a = take(), b = take();
-  rows.push(a.src && b.src ? `<div class="case-row portraits">${fig(a, 'detail')}${fig(b, 'detail')}</div>` : fig(a, 'showcase') + fig(b, 'showcase'));
-  rows.push(paragraph(p.outcome, 'outcome', p.resultsIntro || CASE.outcome, p.resultsIntro ? '@case:resultsIntro' : 'scenes.case.outcome'));
-  if (p.stats.length) rows.push(`<div class="case-stats">${p.stats.map(s => `<div class="case-block case-stat" data-cv="@case:stat${s.n}Value,@case:stat${s.n}Label"><strong>${esc(s.value)}</strong><span>${esc(s.label)}</span></div>`).join('')}</div>`);
-  sections(p.more).forEach(s => { rows.push(paragraph(s.body, 'more', s.head)); const x = take(); if (x.key) rows.push(fig(x, 'showcase')); });
-  while (m.length) rows.push(fig(take(), 'showcase'));
-  if (EDITING && free.length) rows.push(fig({ src: '', key: free.shift() }, 'showcase'));   // room for one more
+  let wide = true;
+  while (pics.length || texts.length) {
+    const group = pics.splice(0, wide ? 1 : 2);
+    if (group.length === 1) rows.push(`<div class="case-tilts full">${fig(group[0], 'showcase', 'case-tilt', 0)}</div>`);
+    else if (group.length === 2) rows.push(`<div class="case-tilts half">${fig(group[0], 'detail', 'case-tilt', -1)}${fig(group[1], 'detail', 'case-tilt', 1)}</div>`);
+    if (texts.length) rows.push(texts.shift());
+    wide = !wide;
+  }
   const refs = sections(p.refs);
   const links = [p.liveUrl && `<a href="${esc(p.liveUrl)}" target="_blank" rel="noopener" data-cv="scenes.case.live,@case:liveUrl">${esc(CASE.live)}</a>`, p.sourceUrl && `<a href="${esc(p.sourceUrl)}" target="_blank" rel="noopener" data-cv="scenes.case.source,@case:sourceUrl">${esc(CASE.source)}</a>`].filter(Boolean).join('');
   const next = PROJECTS[(i + 1) % PROJECTS.length];
@@ -88,11 +98,44 @@ function page(p, i) {
   </article>`;
 }
 
+// The tilt, a plain-JS take on a scroll-tilted grid. p runs 0 → 1 from a picture's frame entering at the bottom of the view
+// to it leaving at the top; each value goes edge → rest → edge over [0, .5, 1], easing out on the way in.
+function bezier(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const X = t => ((ax * t + bx) * t + cx) * t, Y = t => ((ay * t + by) * t + cy) * t, dX = t => (3 * ax * t + 2 * bx) * t + cx;
+  return x => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    let t = x;
+    for (let i = 0; i < 8; i++) { const e = X(t) - x, d = dX(t); if (Math.abs(e) < 1e-5 || Math.abs(d) < 1e-6) break; t -= e / d; }
+    return Y(Math.min(1, Math.max(0, t)));
+  };
+}
+const FOCUS = [bezier(.22, 1, .36, 1), bezier(0, 0, .58, 1)];
+const via = (p, a, b, c) => p < .5 ? a + (b - a) * FOCUS[0](p / .5) : b + (c - b) * FOCUS[1]((p - .5) / .5);
+const MAX_TILT = 70, MAX_BLUR = 8;
+function tiltStyle(t, p) {
+  const s = t.side;
+  t.card.style.transform = `translateX(${via(p, s * 40, 0, s * 40)}%) translateY(${via(p, 100, 0, -100)}%) translateZ(${via(p, 300, 0, 300)}px) rotate(${via(p, -s * 5, 0, s * 5)}deg) rotateX(${via(p, MAX_TILT, 0, -MAX_TILT)}deg) skewX(${via(p, s * 20, 0, -s * 20)}deg)`;
+  t.card.style.filter = `blur(${via(p, MAX_BLUR, 0, MAX_BLUR).toFixed(2)}px) brightness(${via(p, 0, 1, 0).toFixed(3)}) contrast(${via(p, 4, 1, 4).toFixed(3)})`;
+  if (t.media) t.media.style.transform = `scaleY(${via(p, 1.8, 1, 1.8).toFixed(4)})`;
+}
+
 export function createCases(onBack, onOpen) {
   const root = document.querySelector('.case-studies');
   root.insertAdjacentHTML('beforeend', PROJECTS.map(page).join(''));
   let observer, warm, textObserver, textReveals = [], effects = new WeakMap(), active = false, paused = reducedMotion.matches, generation = 0, animations = [];
   const visibleVideos = new Set();
+  let tilts = [], tiltRaf = 0;
+  const isTilt = b => b.classList.contains('case-tilt');
+  function tiltFrame() {
+    tiltRaf = 0;
+    const vh = root.clientHeight;
+    const ps = tilts.map(t => { const r = t.el.getBoundingClientRect(); return Math.min(1, Math.max(0, (vh - r.top) / (vh + r.height))); });
+    tilts.forEach((t, i) => { if (Math.abs(ps[i] - t.p) > 1e-4) { t.p = ps[i]; tiltStyle(t, t.p); } });
+  }
+  const tiltSoon = () => { if (tilts.length && !tiltRaf) tiltRaf = requestAnimationFrame(tiltFrame); };
+  root.addEventListener('scroll', tiltSoon, { passive: true });
+  addEventListener('resize', tiltSoon);
   // videos follow the visitor's own reduced-motion setting, so they also play in the Site Editor's Edit mode
   const stillVideos = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -114,7 +157,7 @@ export function createCases(onBack, onOpen) {
     return prepared;
   }
   async function reveal(block, run) {
-    if (reducedMotion.matches) { wakeMedia(block); block.classList.add('case-revealed'); return; }
+    if (reducedMotion.matches || isTilt(block)) { wakeMedia(block); block.classList.add('case-revealed'); return; }
     if (textOnly(block)) { block.classList.add('case-revealed'); animations.push(block.animate([{ transform: 'translateY(100px)', opacity: .3 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 1100, easing: 'cubic-bezier(.16,1,.3,1)' })); return; }
     const { fx, ready } = prepare(block);
     await ready;
@@ -140,7 +183,7 @@ export function createCases(onBack, onOpen) {
       const v = block.querySelector('video'); if (v) visibleVideos.add(v);
       reveal(block, run);
     }
-    warm = new IntersectionObserver(entries => { for (const e of entries) if (e.isIntersecting) { prepare(e.target); warm.unobserve(e.target); } }, { root, rootMargin: '75% 0px', threshold: 0 });
+    warm = new IntersectionObserver(entries => { for (const e of entries) if (e.isIntersecting) { if (isTilt(e.target)) wakeMedia(e.target); else prepare(e.target); warm.unobserve(e.target); } }, { root, rootMargin: '75% 0px', threshold: 0 });
     observer = new IntersectionObserver(entries => {
       for (const e of entries) {
         const v = e.target.querySelector('video');
@@ -163,6 +206,8 @@ export function createCases(onBack, onOpen) {
       }, { root, rootMargin: '0px 0px -10% 0px', threshold: 0 });
       page.querySelectorAll(TEXT_GROUPS).forEach(g => { const t = g.querySelectorAll(TEXT); if (!t.length) return; t.forEach(holdText); textObserver.observe(g); });
     }
+    tilts = reducedMotion.matches ? [] : [...page.querySelectorAll('.case-tilt')].map(el => ({ el, card: el.querySelector('.case-tilt-card'), media: el.querySelector('.case-tilt-card>:is(img,video)'), side: +el.dataset.side || 0, p: -1 }));
+    tiltFrame();
     const cover = page.querySelector('.case-cover');
     if (cover.querySelector('video')) observer.observe(cover);
     media();
@@ -170,6 +215,7 @@ export function createCases(onBack, onOpen) {
   }
   function reset() {
     generation++; active = false;
+    tilts.forEach(t => { t.card.style.transform = t.card.style.filter = ''; if (t.media) t.media.style.transform = ''; }); tilts = [];
     observer?.disconnect(); warm?.disconnect(); textObserver?.disconnect();
     textReveals.forEach(r => r.cancel()); textReveals = [];
     root.querySelectorAll('[data-trb]').forEach(el => delete el.dataset.trb); effects = new WeakMap(); visibleVideos.clear();
@@ -192,6 +238,7 @@ export function createCases(onBack, onOpen) {
     const box = v.closest('.case-block,.case-cover');
     if (box && observer && active) { observer.unobserve(box); observer.observe(box); }
     if (v.closest('.case-hero')) visibleVideos.add(v);
+    tilts.forEach(t => { t.media = t.el.querySelector('.case-tilt-card>:is(img,video)'); t.p = -1; }); tiltSoon();
     media();
   });
   return { start, reset, setPaused(v) { paused = v; media(); } };

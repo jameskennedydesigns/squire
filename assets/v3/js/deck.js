@@ -378,7 +378,7 @@ export function createDeck(stageEl, { open, still = false }) {
   // a card of the carousel, as it is at progress p
   function carouselCard(j, p) {
     const g = gather, src = g.src[j], fin = g.fin, asp = src.w / src.h;
-    const finDims = { w: fin, h: fin / Math.max(.4, asp) };
+    const finDims = { w: fin, h: fin / .75 };
     const slotAng = p2 => j * g.t + g.turn(p2);
     const card = { key: g.key[j], pic: src.pic, slug: src.slug, alpha: 1, corner: .04, flutter: 0, phase: src.phase || 0 };
     const set = g.times[j], seat = set + GATHER.comes;
@@ -461,6 +461,7 @@ export function createDeck(stageEl, { open, still = false }) {
     const s = 2 * PI * (j / RING.count + time / RING.round) + extra;
     return { at: add(qv(ringTurn, [RING.B * Math.sin(s), 0, RING.B * Math.cos(s)]), [0, 0, -ringBack]), q: qm(ringTurn, qa(Y, s)), bend: -ringCard / RING.B, axis: 0 };
   }
+  const RING_H = ringCard / .75; // every carousel card the same size and shape: 3:4
   const ringItem = (k, j) => { const pics = ringPics[clamp(k, 0, ringPics.length - 1)] || [{ pic: null, aspect: .75 }]; return pics[j % pics.length]; };
 
   // ======== the paper ========
@@ -553,10 +554,14 @@ export function createDeck(stageEl, { open, still = false }) {
       overFrame(T, time, tl, st);
     } else if (T < Br.start - .45) {
       listFrame(T, time, tl, st);
-    } else if (T < Br.end + .3) {
+    } else if (T < Math.max(Br.end + .3, placesAt ? fallEnd(Br) : 0)) {
       brandsFrame(T, time, tl, st);
     }
-    if (T >= tl.over.start) { fx.appear = 0; fx.prism = 0; fx.edges = T < Br.end + .3 ? .35 : 0; }
+    if (T >= tl.over.start) { fx.appear = 0; fx.prism = 0; fx.edges = T < Br.end - .45 ? .35 : 0; }
+    // while the stack falls into the explore window the cards draw over it, with nothing behind them
+    const over = !!placesAt && T > Br.end + FALL_AT - .1 && T < fallEnd(Br) + .05;
+    fx.clear = over;
+    if (over !== last.over) stageEl.classList.toggle('deck-over', over);
 
     // ---- the paper, then far to near ----
     const cam = st.cam;
@@ -568,9 +573,9 @@ export function createDeck(stageEl, { open, still = false }) {
     ptr.trail = ptr.trail.filter(t => now - t.t < 350);
     fx.wake = ptr.trail.slice(-8).map(t => { const k = Math.exp(-(now - t.t) / 160); return { x: t.x, y: t.y, vx: t.vx * k, vy: t.vy * k }; });
     if (T > tl.hero * HERO.lens[1] && T < tl.over.start) fx.wake = fx.wake.map(w => ({ ...w, vx: w.vx * .5, vy: w.vy * .5 }));
-    const quiet = !cards.length && fx.appear <= 0 && fx.prism <= 0;
+    const quiet = !cards.length && fx.appear <= 0 && fx.prism <= 0 && !over;
     if (!(quiet && last.quiet)) S.draw(cards, cam, fx);
-    last = { cards, cam, quiet };
+    last = { cards, cam, quiet, over };
   }
   function slideAt(T, tl) {
     // the rows slide while the startups copy is up, easing in and out
@@ -611,7 +616,7 @@ export function createDeck(stageEl, { open, still = false }) {
         const k = rank, t0 = .08 + .32 * k / (RING.count - 1), t1 = t0 + .5;
         const i = clamp((q - t0) / (t1 - t0));
         const it = ringItem(0, k);
-        const to = { ...ringPose(k, time), w: ringCard * (k === 0 ? 1.1 : 1), h: ringCard * (k === 0 ? 1.1 : 1) / Math.max(.45, Math.min(1.6, it.aspect)) };
+        const to = { ...ringPose(k, time), w: ringCard, h: RING_H };
         if (i <= 0) { st.cards.push({ key: 'r' + k, pic, slug, ...home, alpha: 1, box: clip }); return; }
         // peeled off the wall like a sheet: it lifts a little, turns over once on the way and settles into the ring
         const e = sept(i), up = Math.sin(PI * i);
@@ -647,31 +652,50 @@ export function createDeck(stageEl, { open, still = false }) {
       const kk = clamp(Math.floor(turned + .5), 0, n - 1);
       const it = ringItem(kk, j);
       const pose = ringPose(j, time, extra);
-      const big = j === 0 ? 1.1 : 1;
-      const asp = Math.max(.45, Math.min(1.6, it.aspect));
-      const w = ringCard * big, h = ringCard * big / asp;
+      const w = ringCard, h = RING_H;
       const q = qm(pose.q, qa(Y, PI * (turned + 1)));
       st.cards.push({ key: 'r' + j, pic: it.pic, slug: WORK[kk]?.slug, at: add(pose.at, [0, lift * 60, 0]), q, w, h, bend: pose.bend, axis: 0, corner: .02, alpha: j === 0 ? 1 : .86, shade: .4 });
     }
   }
 
   // ---- brands: the ring gathers into a stack that the line rides through ----
+  // the explore window's places while it rises beside the numbers (set from main, once both exist)
+  let placesAt = null;
+  const setPlaces = fn => { placesAt = fn; };
+  // which of the window's pieces each stack card falls into: one with the same picture where there is one
+  function fallTargets(places) {
+    const used = new Set(), out = [];
+    const tiles = places.tiles;
+    for (let j = 0; j < stackPool.length; j++) {
+      let k = tiles.findIndex((t, i) => !used.has(i) && t.src && t.src === stackPool[j].src);
+      if (k < 0) k = tiles.findIndex((t, i) => !used.has(i));
+      if (k < 0) k = j % tiles.length; else used.add(k);
+      out.push(k);
+    }
+    return out;
+  }
+  const FALL_AT = -.42, FALL_EACH = .07, FALL_TAKES = .5, FALL_FADE = .16;
+  const fallEnd = B => B.end + FALL_AT + (stackPool.length - 1) * FALL_EACH + FALL_TAKES + FALL_FADE;
   function brandsFrame(T, time, tl, st) {
     const B = tl.brands, n = Math.max(1, WORK.length);
-    const inn = sept((T - (B.start - .45)) / .6), out = inout((T - (B.end - .45)) / .5);
+    const inn = sept((T - (B.start - .45)) / .6);
+    const places = placesAt && T > B.end + FALL_AT - .05 ? placesAt(T) : null;
+    const falls = !!(places && places.tiles.length);
+    // without the window to fall into, the stack rises away as before
+    const out = falls ? 0 : inout((T - (B.end - .45)) / .5);
     const fanIn = sm(B.start - .1, B.start + .45, T);
     const fan = fanIn * (1 - out * .7);
     const fm = fieldMiddle();
     st.cam = { zoom: 1, x: lerp(fm[0], 0, inn), y: lerp(fm[1], 0, inn) };
     const cw = Math.min(230, .17 * W), ch = cw * 4 / 3;
     const m0 = (stackPool.length - 1) / 2;
+    const targets = falls ? fallTargets(places) : null;
     for (let j = 0; j < RING.count; j++) {
       const it = j < stackPool.length ? stackPool[j] : ringItem(n - 1, j);
       const from0 = ringPose(j, time, listTurn()), from = { ...from0, q: qm(from0.q, qa(Y, PI * n)) };
-      const fromW = ringCard * (j === 0 ? 1.1 : 1);
       if (j >= stackPool.length) {
         if (inn >= 1) continue;
-        st.cards.push({ key: 'r' + j, pic: ringItem(n - 1, j).pic, ...from, at: add(from.at, [0, 0, -inn * 1500]), w: fromW, h: fromW / Math.max(.45, ringItem(n - 1, j).aspect), alpha: (1 - inn) * .86, corner: .02 });
+        st.cards.push({ key: 'r' + j, pic: ringItem(n - 1, j).pic, ...from, at: add(from.at, [0, 0, -inn * 1500]), w: ringCard, h: RING_H, alpha: (1 - inn) * .86, corner: .02 });
         continue;
       }
       // the stack's own place, in front at the middle, seen through the camera as it turns back to the middle
@@ -679,11 +703,29 @@ export function createDeck(stageEl, { open, still = false }) {
       const pivot = [m * 11 * fan, -ch * .5 - Math.abs(m) * 2 + out * H * 1.1, j * .5];
       const to = { at: add(pivot, [Math.sin(ang) * ch / 2, Math.cos(ang) * ch / 2, 0]), q: qa(Z, -ang) };
       const e = inn;
-      st.cards.push({
+      const card = {
         key: 'r' + j, pic: e > .5 ? it.pic : ringItem(n - 1, j).pic, slug: it.slug,
-        at: mix3(from.at, to.at, e), q: qs(from.q, to.q, e), w: lerp(fromW, cw, e), h: lerp(fromW / Math.max(.45, ringItem(n - 1, j).aspect), ch, e),
+        at: mix3(from.at, to.at, e), q: qs(from.q, to.q, e), w: lerp(ringCard, cw, e), h: lerp(RING_H, ch, e),
         bend: lerp(from.bend, 0, e), axis: 0, corner: lerp(.02, .025, e), alpha: lerp(j === 0 ? 1 : .86, 1, e), order: 0
-      });
+      };
+      // ---- falling into the window: from the bottom of the stack up, one sheet at a time ----
+      const r = falls ? clamp((T - (B.end + FALL_AT + j * FALL_EACH)) / FALL_TAKES) : 0;
+      if (r > 0) {
+        const tile = places.tiles[targets[j]], win = places.win;
+        const goal = { at: [tile.x + tile.w / 2 - W / 2, -(tile.y + tile.h / 2 - H / 2), 0], q: qa(Z, 0), h: tile.h };
+        // it slips off the stack's bottom, drops and drifts down onto its place, settling like paper
+        const f = landing(card.at, [-40, -260, 0], [0, -120, 0], card.q, goal, r, j + 3);
+        const lift = 240 * Math.sin(PI * Math.min(1, r / .6)) * (1 - r);
+        const grow = sept(r / .75);
+        const gone = clamp((T - (B.end + FALL_AT + j * FALL_EACH + FALL_TAKES)) / FALL_FADE);
+        Object.assign(card, {
+          at: add(f.at, [0, 0, lift]), q: f.q, w: lerp(cw, tile.w, grow), h: lerp(ch, tile.h, grow),
+          corner: lerp(.025, 0, grow), alpha: 1 - gone, order: -1 - j * .01,
+          box: r > .72 ? [win.x, win.y, win.x + win.w, win.y + win.h, win.round] : null
+        });
+        if (gone >= 1) continue;
+      }
+      st.cards.push(card);
     }
   }
 
@@ -716,5 +758,5 @@ export function createDeck(stageEl, { open, still = false }) {
     return null;
   }
 
-  return { layout, update, pick, canvas };
+  return { layout, update, pick, canvas, setPlaces };
 }
