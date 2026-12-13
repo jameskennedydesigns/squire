@@ -55,6 +55,8 @@ const brands = createBrands(stage, { open, stack: !gl }); scenes.push(brands);
 const explore = createExplore(stage, { open }); scenes.push(explore);
 // the brands stack falls into the explore window as it rises beside the numbers
 if (deck) deck.setPlaces(T => explore.placesAt(T, { numbers: TL.numbers, expand: TL.expand }));
+// and the window waits empty until the last of them has landed, then shows its own pieces in their place
+if (deck) explore.setVeil(T => deck.veiled(T, TL));
 const message = createMessage(stage, { toTop }); scenes.push(message);
 // each scene gets its own slice of the timeline
 const SLICE = new Map([[list, TL.list], [brands, TL.brands], [explore, { numbers: TL.numbers, expand: TL.expand, message: TL.message }], [message, { message: TL.message }]]);

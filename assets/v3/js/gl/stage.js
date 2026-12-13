@@ -112,7 +112,7 @@ void main() {
   vec2 q = abs(vUv - 0.5) / px - (halfSize - r);
   float inside = r - length(max(q, 0.0)) - min(max(q.x, q.y), 0.0);
   // a hair of shade along the edge, so a white poster still has a shape on a ground nearly as white
-  col.rgb *= 1.0 - 0.14 * (1.0 - smoothstep(0.0, 1.4, inside));
+  col.rgb *= 1.0 - 0.14 * min(1.0, uLook.w / 0.35) * (1.0 - smoothstep(0.0, 1.4, inside));
   // lit from the upper left, in front: darker as it turns away
   float lit = dot(n, normalize(vec3(-0.35, 0.5, 0.8)));
   float dim = 1.0 - uLook.w * (1.0 - smoothstep(-0.1, 0.8, lit));

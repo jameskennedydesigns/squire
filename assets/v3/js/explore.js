@@ -22,6 +22,7 @@ uniform vec2 warp;     // the way out: every point pulled towards the middle (k)
 uniform float whiten;  // and gone to the paper
 uniform float burst;   // the burst of coloured light the phone comes through
 uniform float lift;    // the rushing field turns to pastel light rather than dark as it goes
+uniform float veil;    // 1: the window is empty (its pieces arrive as the brands stack's cards land in their places)
 
 float ease(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 // red at 0, through green, to blue at 1, mostly white
@@ -66,11 +67,9 @@ void main() {
     q = 0.5 + b * (back / sqrt(1.0 + (back * back - 1.0) / inner * dot(s, s)));
   }
   // and how far it is drawn out: from the middle for a prism, a bend and a tunnel, across the lane for a flare
-  // measured on an ellipse fitted to the frame and eased from the very middle, so the drawing-out has no edge
-  // anywhere: no clean rectangle left in the middle, no corner lines
+  // grows with the square of the distance from the very middle, as a lens does: nowhere a step, so no shape shows
   float rim = length(2.0 * m);
-  float soft = clamp((rim - 0.08) / 1.25, 0.0, 1.0);
-  soft = soft * soft * soft * (soft * (soft * 6.0 - 15.0) + 10.0);
+  float soft = min(1.0, 0.5 * rim * rim);
   float outward = size.x * soft * (dPrism.z + dBend.z + dTunnel.z);
   float across = size.x * dFlare.z * lane;
   vec2 p = q * size, c = p - 0.5 * size;
@@ -106,6 +105,7 @@ void main() {
   // a little darker towards the rim, as through a lens
   colour *= mix(1.0, 0.82, ease(rim - 0.55) * clamp(dBend.x + dTunnel.x, 0.0, 1.0));
   vec3 paper = vec3(0.961, 0.961, 0.969);
+  colour = mix(colour, vec3(0.043, 0.043, 0.047), veil);
   colour = mix(colour, colour * 0.25 + 0.78, lift);
   colour = mix(colour, paper, whiten);
   if (burst > 0.0) {
@@ -127,7 +127,7 @@ void main() {
 const LOOKS = { bend: { reach: 45, smear: 18, split: 12 }, prism: { reach: 55, smear: 30, split: 40 }, flare: { reach: 42, smear: 44, split: 32 }, tunnel: { reach: 45, smear: 10, split: 6 } };
 // the work is seen through the prism alone: it comes up as the window opens and breathes as you scroll on
 const MODES = [
-  { mode: 'prism', keys: [[0, 120], [.2, 190], [.45, 219], [.7, 163], [1, 200]] }
+  { mode: 'prism', keys: [[0, 38], [.2, 58], [.45, 68], [.7, 52], [1, 62]] }
 ];
 const BLENDS = .08;
 const quintic = x => { const t = clamp(x); return t * t * t * (t * (6 * t - 15) + 10); };
@@ -231,7 +231,7 @@ export function createExplore(stage, { open }) {
       const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-      ['tex', 'res', 'dpr', 'win', 'period', 'off', 'dFlare', 'dPrism', 'dBend', 'dTunnel', 'throwV', 'warp', 'whiten', 'burst', 'lift'].forEach(n => { U[n] = gl.getUniformLocation(prog, n); });
+      ['tex', 'res', 'dpr', 'win', 'period', 'off', 'dFlare', 'dPrism', 'dBend', 'dTunnel', 'throwV', 'warp', 'whiten', 'burst', 'lift', 'veil'].forEach(n => { U[n] = gl.getUniformLocation(prog, n); });
       texObj = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, texObj);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([11, 11, 12]));
       paintCanvas = document.createElement('canvas');
@@ -335,6 +335,11 @@ export function createExplore(stage, { open }) {
     ? { x: 16, y: vh * .14, w: vw - 32, h: vh * .42 }
     : { x: vw * .0444, y: vh * .117, w: vw * .524, h: vh * .78 };
 
+  // the field holds still while the window is a panel (so the cards that fill it stay where they land), then
+  // drifts up as you scroll through, easing into its pace
+  const driftAt = (T, tl) => { const d = T - tl.expand; return vh * .55 * (d <= 0 ? 0 : d < .8 ? d * d / 1.6 : d - .4); };
+  // whether the window waits empty for the falling cards (set from main when the cards are drawn in WebGL)
+  let veiledAt = null;
   let E = {}, state = { x: 0, y: 0, w: 1, h: 1, look: looksAt(0), out: null, off: [0, 0] }, throwV = [0, 0];
   function update(T, time, dt, tl) {
     E = tl;
@@ -381,13 +386,17 @@ export function createExplore(stage, { open }) {
     throwV = [lerp(throwV[0], still ? 0 : drag.vx, ease), lerp(throwV[1], still ? 0 : drag.vy, ease)];
     // the field drifts up as you scroll through, and sits wherever you have dragged it
     const sp = clamp((T - E.expand - .3) / (E.message - 1.1 - E.expand - .3));
-    const drift = (T - E.expand) * vh * .55;
+    const drift = driftAt(T, E);
     const look = looksAt(sp);
     for (const k in look) { look[k][0] *= grow; look[k][2] *= grow; }
     title.style.opacity = span(T, E.expand + .45, E.expand + .85) * (1 - span(T, E.message - 1.15, E.message - .85));
     title.style.transform = `translateY(${(1 - span(T, E.expand + .45, E.expand + .85)) * 30}px)`;
     hint.style.opacity = span(T, E.expand + .6, E.expand + .9) * (1 - leave);
-    state = { x, y, w, h, look, out, off: [drag.ox + (PW - vw) / 2, drag.oy + drift] };
+    // as the window opens out the pieces stay where they are on the screen: more of the field comes into view round them
+    const restY = P.y + (1 - rise) * vh * .95;
+    const veil = veiledAt && T < E.expand && veiledAt(T) ? 1 : 0;
+    state = { x, y, w, h, look, out, veil, off: [drag.ox + (PW - vw) / 2 + (x - P.x), drag.oy + drift + (y - restY)] };
+    tilesEl.style.visibility = veil ? 'hidden' : '';
     // flat field: same window, the block shifted (it repeats, so a shift past its size starts over)
     if (!gl || !painted) {
       const z = w / vw, ox = Math.min(wrap(state.off[0], PW), Math.max(0, PW - vw)), oy = Math.min(wrap(state.off[1], PH), Math.max(0, PH - vh));
@@ -407,7 +416,7 @@ export function createExplore(stage, { open }) {
     gl.uniform3f(U.dFlare, ...L.flare); gl.uniform3f(U.dPrism, ...L.prism); gl.uniform3f(U.dBend, ...L.bend); gl.uniform3f(U.dTunnel, ...L.tunnel);
     gl.uniform2f(U.throwV, throwV[0], throwV[1]);
     const o = state.out || { k: 0, z: 1, whiten: 0, burst: 0, lift: 0 };
-    gl.uniform2f(U.warp, o.k, o.z); gl.uniform1f(U.whiten, o.whiten); gl.uniform1f(U.burst, o.burst); gl.uniform1f(U.lift, o.lift);
+    gl.uniform2f(U.warp, o.k, o.z); gl.uniform1f(U.whiten, o.whiten); gl.uniform1f(U.burst, o.burst); gl.uniform1f(U.lift, o.lift); gl.uniform1f(U.veil, state.veil || 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
@@ -426,12 +435,12 @@ export function createExplore(stage, { open }) {
     const P = panel();
     const rise = span(T, tl.numbers - .35, tl.numbers + .15, v => 1 - Math.pow(1 - clamp(v), 3));
     const x = P.x, y = P.y + (1 - rise) * vh * .95, w = P.w, h = P.h;
-    const ox = wrap(drag.ox + (PW - vw) / 2, PW), oy = wrap(drag.oy + (T - tl.expand) * vh * .55, PH);
+    const ox = wrap(drag.ox + (PW - vw) / 2, PW), oy = wrap(drag.oy + driftAt(T, tl), PH);
     const out = [];
     for (const p of tiles) for (let kx = -1; kx <= 1; kx++) for (let ky = -1; ky <= 1; ky++) {
       const l = p.x + kx * PW - ox, t = p.y + ky * PH - oy;
       const seen = Math.max(0, Math.min(w, l + p.w) - Math.max(0, l)) * Math.max(0, Math.min(h, t + p.h) - Math.max(0, t));
-      if (seen < .45 * p.w * p.h) continue;
+      if (seen < 1) continue;   // every piece that shows at all, even a sliver at the edge
       out.push({ x: x + l, y: y + t, w: p.w, h: p.h, src: p.it.src, slug: p.it.slug });
     }
     // the middle of the window first
@@ -441,5 +450,5 @@ export function createExplore(stage, { open }) {
   // keyboard: the flat tiles stay focusable links under the lens
   tilesEl.addEventListener('focusin', e => { const a = e.target.closest('.tile'); if (a) nameEl.textContent = a.getAttribute('aria-label'); });
 
-  return { layout, update, placesAt };
+  return { layout, update, placesAt, setVeil: fn => { veiledAt = fn; } };
 }

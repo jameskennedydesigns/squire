@@ -3,12 +3,9 @@
 import { PROJECTS, still, isVideo, BRAND, CASE } from './data.js';
 import { retryAsVideo } from './motion.js';
 import { pixelCard, reducedMotion } from './effects.js';
-import { playTextReveal, holdText } from './text-reveal.js';
 
-// Text on project pages arrives line by line behind a black block; each group plays when its top passes 90% of the view.
+// the words in a block: a block of words alone simply rises into place as it scrolls into view
 const TEXT = '.case-intro,.case-meta dt,.case-meta dd,.case-description h1,.case-logo p,.case-panel p,.case-panel h2,.case-paragraph h2,.case-paragraph p,.case-stat strong,.case-stat span,.case-footer-copy>p,.case-credits h2,.case-credits p';
-const TEXT_GROUPS = '.case-description,.case-logo,.case-panel,.case-paragraph,.case-stat,.case-footer-copy,.case-footer>div:last-child';
-const TEXT_REVEAL = { blockColor: '#000', direction: 'left', duration: .75, stagger: .15 };
 const textOnly = block => !block.querySelector('img,video') && !block.classList.contains('case-empty') && !!block.querySelector(TEXT);
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -123,7 +120,7 @@ function tiltStyle(t, p) {
 export function createCases(onBack, onOpen) {
   const root = document.querySelector('.case-studies');
   root.insertAdjacentHTML('beforeend', PROJECTS.map(page).join(''));
-  let observer, warm, textObserver, textReveals = [], effects = new WeakMap(), active = false, paused = reducedMotion.matches, generation = 0, animations = [];
+  let observer, warm, effects = new WeakMap(), active = false, paused = reducedMotion.matches, generation = 0, animations = [];
   const visibleVideos = new Set();
   let tilts = [], tiltRaf = 0;
   const isTilt = b => b.classList.contains('case-tilt');
@@ -192,20 +189,6 @@ export function createCases(onBack, onOpen) {
       }
     }, { root, threshold: .01 });
     page.querySelectorAll('.case-block').forEach(b => { if (!textOnly(b)) warm.observe(b); observer.observe(b); });
-    if (!reducedMotion.matches) {
-      // the box a text group sits in must be showing (and done resolving) before its words wipe in
-      const shown = el => { const box = el.closest('.case-block,.case-hero>*'); return !box || (box.classList.contains('case-revealed') && !box.classList.contains('card-resolving')); };
-      const whenShown = el => new Promise(res => { const check = () => run !== generation ? res(false) : shown(el) ? res(true) : requestAnimationFrame(check); check(); });
-      textObserver = new IntersectionObserver(entries => {
-        for (const e of entries) {
-          if (!e.isIntersecting) continue;
-          textObserver.unobserve(e.target);
-          const targets = [...e.target.querySelectorAll(TEXT)];
-          whenShown(e.target).then(ok => { if (ok && targets.length) textReveals.push(playTextReveal(targets, TEXT_REVEAL)); });
-        }
-      }, { root, rootMargin: '0px 0px -10% 0px', threshold: 0 });
-      page.querySelectorAll(TEXT_GROUPS).forEach(g => { const t = g.querySelectorAll(TEXT); if (!t.length) return; t.forEach(holdText); textObserver.observe(g); });
-    }
     tilts = reducedMotion.matches ? [] : [...page.querySelectorAll('.case-tilt')].map(el => ({ el, card: el.querySelector('.case-tilt-card'), media: el.querySelector('.case-tilt-card>:is(img,video)'), side: +el.dataset.side || 0, p: -1 }));
     tiltFrame();
     const cover = page.querySelector('.case-cover');
@@ -216,9 +199,8 @@ export function createCases(onBack, onOpen) {
   function reset() {
     generation++; active = false;
     tilts.forEach(t => { t.card.style.transform = t.card.style.filter = ''; if (t.media) t.media.style.transform = ''; }); tilts = [];
-    observer?.disconnect(); warm?.disconnect(); textObserver?.disconnect();
-    textReveals.forEach(r => r.cancel()); textReveals = [];
-    root.querySelectorAll('[data-trb]').forEach(el => delete el.dataset.trb); effects = new WeakMap(); visibleVideos.clear();
+    observer?.disconnect(); warm?.disconnect();
+    effects = new WeakMap(); visibleVideos.clear();
     animations.forEach(a => a.cancel()); animations = []; media();
     root.hidden = true; root.inert = true;
     root.querySelectorAll('.case-page').forEach(p => (p.hidden = true));
