@@ -6,6 +6,7 @@
 // World units are CSS pixels on the plane z = 0; the eye sits at z = E looking down
 // -z, so a point at depth z is seen E / (E - z) times its size. The camera can zoom
 // (a longer lens) and shift (in screen pixels).
+import { PAPER } from '../theme.js';
 
 export const E = 1000;
 const GRID = 18;
@@ -386,7 +387,7 @@ export function createStage(canvas, { still = false } = {}) {
     return [W / 2 + cam.zoom * E * p[0] / w + cam.x, H / 2 - cam.zoom * E * p[1] / w + cam.y];
   }
 
-  const paper = [245 / 255, 245 / 255, 247 / 255];
+  const paper = PAPER;      // follows the theme (assets/v3/js/theme.js)
   const wake = new Float32Array(32);
   // cards: [{ pic, at, q, w, h, bend, axis, flutter, phase, alpha, corner, haze, shade, tube, box }]
   function draw(cards, cam, fx) {

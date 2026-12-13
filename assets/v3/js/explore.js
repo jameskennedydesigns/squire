@@ -6,6 +6,7 @@
 // A fast throw draws them out along the way it goes.
 // Without WebGL (and in the Site Editor's Edit mode) the same field shows flat.
 import { t, lines, esc, thumb, mediaHTML, deal, rng, clamp, lerp, span, EDITING } from './content.js';
+import { PAPER } from './theme.js';
 const smooth = v => v * v * (3 - 2 * v);
 
 const VERT = `attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
@@ -21,6 +22,7 @@ uniform vec3 dFlare, dPrism, dBend, dTunnel;
 uniform vec2 throwV;   // how fast it is being thrown, page pixels a second
 uniform vec2 warp;     // the way out: every point pulled towards the middle (k) and seen nearer (z), drawn out into rays
 uniform float whiten;  // and gone to the paper
+uniform vec3 paperC;   // the page's colour (light or dark theme)
 uniform float burst;   // the burst of coloured light the phone comes through
 uniform float lift;    // the rushing field turns to pastel light rather than dark as it goes
 uniform float veil;    // 1: the window is empty (its pieces arrive as the brands stack's cards land in their places)
@@ -101,7 +103,7 @@ void main() {
   vec3 colour = sum / weights;
   // a little darker towards the rim, as through a lens
   colour *= mix(1.0, 0.82, ease(rim - 0.55) * clamp(dBend.x + dTunnel.x, 0.0, 1.0));
-  vec3 paper = vec3(0.961, 0.961, 0.969);
+  vec3 paper = paperC;
   colour = mix(colour, vec3(0.043, 0.043, 0.047), veil);
   colour = mix(colour, colour * 0.25 + 0.78, lift);
   colour = mix(colour, paper, whiten);
@@ -228,7 +230,7 @@ export function createExplore(stage, { open }) {
       const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-      ['tex', 'res', 'dpr', 'win', 'period', 'off', 'dFlare', 'dPrism', 'dBend', 'dTunnel', 'throwV', 'warp', 'whiten', 'burst', 'lift', 'veil', 'zoom'].forEach(n => { U[n] = gl.getUniformLocation(prog, n); });
+      ['tex', 'res', 'dpr', 'win', 'period', 'off', 'dFlare', 'dPrism', 'dBend', 'dTunnel', 'throwV', 'warp', 'whiten', 'burst', 'lift', 'veil', 'zoom', 'paperC'].forEach(n => { U[n] = gl.getUniformLocation(prog, n); });
       texObj = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, texObj);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([11, 11, 12]));
       paintCanvas = document.createElement('canvas');
@@ -428,7 +430,7 @@ export function createExplore(stage, { open }) {
     gl.uniform3f(U.dFlare, ...L.flare); gl.uniform3f(U.dPrism, ...L.prism); gl.uniform3f(U.dBend, ...L.bend); gl.uniform3f(U.dTunnel, ...L.tunnel);
     gl.uniform2f(U.throwV, throwV[0], throwV[1]);
     const o = state.out || { k: 0, z: 1, whiten: 0, burst: 0, lift: 0 };
-    gl.uniform2f(U.warp, o.k, o.z); gl.uniform1f(U.whiten, o.whiten); gl.uniform1f(U.burst, o.burst); gl.uniform1f(U.lift, o.lift); gl.uniform1f(U.veil, state.veil || 0);
+    gl.uniform2f(U.warp, o.k, o.z); gl.uniform1f(U.whiten, o.whiten); gl.uniform1f(U.burst, o.burst); gl.uniform1f(U.lift, o.lift); gl.uniform1f(U.veil, state.veil || 0); gl.uniform3f(U.paperC, PAPER[0], PAPER[1], PAPER[2]);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 

@@ -3,6 +3,7 @@
 // a cluster around its cover (the one solid, slightly larger card) and a cloud
 // of small pieces drifting through depth. Each project gets the same field.
 import { t, esc, thumb, mediaHTML, WORK, rng, clamp, lerp, EDITING } from './content.js';
+import { isDark, onTheme } from './theme.js';
 // one arrow, drawn, for the list and its button alike: a typed arrow is a different width in every font and got cut off
 const ARROW = '<svg viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="miter"><path d="M0 8h18M11 1l7 7-7 7"/></svg>';
 
@@ -82,13 +83,22 @@ export function createList(stage, { open, fields: withFields = true }) {
     items.forEach((li, i) => {
       li.classList.toggle('active', i === k);
       const d = Math.abs(i - k);
-      li.firstElementChild.style.setProperty('--c', d === 0 ? '' : `rgb(${[161, 161, 166].map((v, j) => Math.round(lerp(v, [226, 226, 230][j], clamp((d - 1) / 5)))).join(',')})`);
     });
+    tint(k);
     fields.forEach(f => { if (f.i === prev) f.dir = k > prev ? -1 : 1; if (f.i === k) f.dir = k > prev ? 1 : -1; });
     const w = WORK[k];
     if (w) { openBtn.href = `/projects/${w.slug}/`; openBtn.dataset.projectLink = w.slug; openBtn.innerHTML = `<span>${esc(label)}</span><span class="open-arrow" aria-hidden="true">${ARROW}</span><span class="sr-only"> ${esc(w.title)}</span>`; openBtn.hidden = !label; }
     drawRuler(k);
   }
+  // the names further from the current one fade towards the page
+  function tint(k) {
+    const [near, far] = isDark() ? [[128, 128, 134], [54, 54, 58]] : [[161, 161, 166], [226, 226, 230]];
+    items.forEach((li, i) => {
+      const d = Math.abs(i - k);
+      li.firstElementChild.style.setProperty('--c', d === 0 ? '' : `rgb(${near.map((v, j) => Math.round(lerp(v, far[j], clamp((d - 1) / 5)))).join(',')})`);
+    });
+  }
+  onTheme(() => { tint(current); drawRuler(current); });
   function drawRuler(k) {
     const dpr = Math.min(2, devicePixelRatio || 1), W = 14, H = ruler.clientHeight || 600;
     ruler.width = W * dpr; ruler.height = H * dpr;
@@ -96,7 +106,7 @@ export function createList(stage, { open, fields: withFields = true }) {
     const step = 6, total = Math.floor(H / step), at = k < 0 ? -99 : Math.round((k + .5) / Math.max(1, n) * total);
     for (let i = 0; i <= total; i++) {
       const d = Math.abs(i - at), long = i % 5 === 0;
-      g.fillStyle = d === 0 ? '#1d1d1f' : d < 3 ? '#6e6e73' : '#c7c7cc';
+      g.fillStyle = (isDark() ? ['#f5f5f7', '#8e8e93', '#3a3a3c'] : ['#1d1d1f', '#6e6e73', '#c7c7cc'])[d === 0 ? 0 : d < 3 ? 1 : 2];
       g.fillRect(0, i * step, d === 0 ? 14 : long ? 9 : 5, 1);
     }
   }

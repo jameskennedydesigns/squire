@@ -10,6 +10,7 @@
 //
 // Every pose is read from a few keyframes laid along s (monotone curves through them, so nothing overshoots).
 import * as THREE from '../../vendor/three/three.module.min.js';
+import { PAPER } from './theme.js';
 
 const D = Math.PI / 180;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -67,6 +68,7 @@ uniform sampler2D tex;
 uniform vec2 res;       // css pixels
 uniform vec2 warp;      // k, z: as the gallery's way out
 uniform float white, pastel, soft, halfW;
+uniform vec3 paperC;
 uniform vec2 mid;       // the middle phone on the screen, css pixels from the top left
 varying vec2 vUv;
 vec3 spectrum(float t) {
@@ -119,7 +121,7 @@ void main() {
   float a = col.a;
   vec3 rgb = a > 0.0 ? toScreen(col.rgb / a) : vec3(0.0);
   rgb = mix(rgb, rgb * 0.25 + 0.78, pastel);
-  rgb = mix(rgb, vec3(0.961, 0.961, 0.969), white);
+  rgb = mix(rgb, paperC, white);
   rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
   gl_FragColor = vec4(rgb * a, a);
 }`;
@@ -312,7 +314,7 @@ export function createPhones(host, { phoneEl, screenEl }) {
   let target = null;
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.RawShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, depthTest: false, depthWrite: false, transparent: false,
-    uniforms: { tex: { value: null }, res: { value: new THREE.Vector2() }, warp: { value: new THREE.Vector2(0, 1) }, white: { value: 0 }, pastel: { value: 0 }, soft: { value: 0 }, halfW: { value: 100 }, mid: { value: new THREE.Vector2() } }
+    uniforms: { tex: { value: null }, res: { value: new THREE.Vector2() }, warp: { value: new THREE.Vector2(0, 1) }, white: { value: 0 }, pastel: { value: 0 }, soft: { value: 0 }, halfW: { value: 100 }, paperC: { value: new THREE.Vector3(.961, .961, .969) }, mid: { value: new THREE.Vector2() } }
   }));
   const post = new THREE.Scene(); post.add(quad);
   const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -407,6 +409,7 @@ export function createPhones(host, { phoneEl, screenEl }) {
     }
     const u = quad.material.uniforms;
     u.warp.value.set(PATH.k(s), PATH.z(s));
+    u.paperC.value.set(PAPER[0], PAPER[1], PAPER[2]);
     u.white.value = PATH.white(s); u.pastel.value = PATH.pastel(s); u.soft.value = PATH.soft(s);
     u.halfW.value = P * a * dims.w / 2;
     u.mid.value.set(W / 2 + mx, H / 2 - my);

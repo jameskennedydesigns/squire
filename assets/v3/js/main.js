@@ -10,6 +10,7 @@ import { createExplore } from './explore.js';
 import { createMessage } from './message.js';
 import { createCases } from '../../v2/js/cases.js';
 import { PROJECTS } from '../../v2/js/data.js';
+import { isDark, onTheme, themeControls } from './theme.js';
 
 const CV = window.CV || null;
 const story = document.querySelector('.story'), stage = story.querySelector('.stage');
@@ -93,7 +94,7 @@ const ruler = (() => {
       const dpr = Math.min(2, devicePixelRatio || 1);
       if (c.width !== W * dpr || c.height !== H * dpr) { c.width = W * dpr; c.height = H * dpr; }
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-      const dark = nav.classList.contains('on-dark'), ink = dark ? '255,255,255' : '29,29,31';
+      const dark = nav.classList.contains('on-dark') || isDark(), ink = dark ? '255,255,255' : '29,29,31';
       const step = 8, off = (y * .25) % (step * 5), reach = 46;
       for (let i = -5; i * step < H + step * 5; i++) {
         const yy = i * step - off, big = ((i % 5) + 5) % 5 === 0, d = (yy - mark) / reach;
@@ -239,6 +240,8 @@ function goContact() {
   requestAnimationFrame(wait);
 }
 nav.querySelector('.nav-contact').addEventListener('click', goContact);
+themeControls(nav.querySelector('.nav-theme'));
+onTheme(() => ruler.draw(true));
 addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); goContact(); }
 });
