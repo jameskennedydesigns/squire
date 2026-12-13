@@ -86,23 +86,19 @@ void main() {
     stretch += (dot(way, dir) < 0.0 ? -way : way) * min(speed * 0.03, shorter * 0.025);
   }
   float reach = length(stretch);
-  vec3 colour;
-  if (reach < 0.75 / dpr) colour = field(p);
-  else {
-    vec2 way = stretch / reach;
-    // each pixel starts its taps at a place of its own: the steps show as grain, not as bands
-    float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    float taps = clamp(ceil(reach * dpr / 3.0), 4.0, 24.0);
-    vec3 sum = vec3(0.0), weights = vec3(0.0);
-    for (int i = 0; i < 24; i++) {
-      if (float(i) >= taps) break;
-      float t = (float(i) + grain) / taps;
-      vec3 k = spectrum(t);
-      sum += field(p + way * reach * (t - 0.5)) * k;
-      weights += k;
-    }
-    colour = sum / weights;
+  // the same taps everywhere, however far it is drawn out: where it is hardly drawn out at all they land on the one
+  // point, so there is no edge anywhere between a plain pixel and a drawn-out one, and no ring where the count would step
+  vec2 way = reach > 0.0 ? stretch / reach : vec2(0.0);
+  // each pixel starts its taps at a place of its own: the steps show as grain, not as bands
+  float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  vec3 sum = vec3(0.0), weights = vec3(0.0);
+  for (int i = 0; i < 16; i++) {
+    float t = (float(i) + grain) / 16.0;
+    vec3 k = spectrum(t);
+    sum += field(p + way * reach * (t - 0.5)) * k;
+    weights += k;
   }
+  vec3 colour = sum / weights;
   // a little darker towards the rim, as through a lens
   colour *= mix(1.0, 0.82, ease(rim - 0.55) * clamp(dBend.x + dTunnel.x, 0.0, 1.0));
   vec3 paper = vec3(0.961, 0.961, 0.969);
