@@ -32,17 +32,17 @@ ol,ul{list-style:none}
 .nav-logo{display:flex;align-items:center;gap:8px;text-decoration:none;font:700 17px/1 var(--sans);letter-spacing:-.02em}
 .nav-mark{width:20px;height:20px;border-radius:6px;background:currentColor;position:relative}
 .nav-mark::after{content:"";position:absolute;inset:5px 6px;border-radius:2px;background:var(--bg);transform:skewX(-12deg)}
-.nav-contact{display:flex;align-items:center;gap:10px;height:40px;padding:0 6px 0 18px;border-radius:999px;background:var(--fg);color:#fff;font:500 15px/1 var(--sans);letter-spacing:-.01em;transition:transform .3s cubic-bezier(.2,.8,.2,1),background .3s}
+.nav-contact{display:flex;align-items:center;gap:10px;height:40px;padding:0 6px 0 16px;border-radius:12px;background:var(--fg);color:#fff;font:500 15px/1 var(--sans);letter-spacing:-.01em;transition:transform .3s cubic-bezier(.2,.8,.2,1),background .3s}
 .nav-contact:hover{transform:scale(1.03)}
-.nav-contact kbd{display:flex;align-items:center;gap:2px;height:28px;padding:0 9px 0 7px;border-radius:999px;background:#ffffff1f;font:500 13px/1 var(--sans)}
+.nav-contact kbd{display:flex;align-items:center;gap:2px;height:28px;padding:0 9px 0 7px;border-radius:7px;background:#ffffff1f;font:500 13px/1 var(--sans)}
 .nav-contact kbd svg{width:15px;height:15px}
 .nav.on-dark{color:#fff}
 .nav.on-dark .nav-mark::after{background:#111}
 .nav.on-dark .nav-contact{background:#fff;color:var(--fg)}
 .nav.on-dark .nav-contact kbd{background:#0000000f}
 
-/* the tick ruler down the right edge, scrolling with the page */
-.ruler{position:fixed;z-index:25;top:0;right:0;width:14px;height:100vh;pointer-events:none}
+/* the tick ruler down the right edge: a wave of longer, darker ticks marks where you are on the page */
+.ruler{position:fixed;z-index:25;top:0;right:0;width:28px;height:100vh;pointer-events:none}
 
 /* ---------- the scroll story ---------- */
 .story{position:relative}
@@ -150,6 +150,15 @@ ol,ul{list-style:none}
 .explore:not(.gl) .explore-title[data-cv]{pointer-events:auto}
 .explore-hint{position:absolute;left:var(--m);bottom:32px;display:flex;align-items:center;gap:12px;height:40px;padding:0 18px;border-radius:999px;background:#ffffffe6;color:var(--fg);font:500 15px/1 var(--sans);z-index:2;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
 .explore-name:not(:empty){padding-left:12px;border-left:1px solid #0002}
+/* on to the phone: the gallery holds until this is pressed (or ⌘C / Ctrl+C) */
+.explore-next{position:absolute;left:50%;bottom:32px;display:flex;align-items:center;gap:10px;height:40px;padding:0 6px 0 16px;border:0;border-radius:12px;background:#fff;color:var(--fg);font:500 15px/1 var(--sans);letter-spacing:-.01em;cursor:pointer;z-index:3;opacity:0;pointer-events:none;transform:translateX(-50%);transition:transform .3s cubic-bezier(.2,.8,.2,1);box-shadow:0 10px 30px -12px #0006}
+.explore-next.shown{pointer-events:auto}
+.explore-next:hover{transform:translateX(-50%) scale(1.03)}
+.explore-next:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.explore-next kbd{display:flex;align-items:center;gap:2px;height:28px;padding:0 9px 0 7px;border-radius:7px;background:#0000000f;font:500 13px/1 var(--sans)}
+.explore-next kbd svg{width:15px;height:15px}
+.explore-next.held{animation:next-nudge 1.6s cubic-bezier(.3,.7,.3,1) infinite}
+@keyframes next-nudge{0%,100%{transform:translateX(-50%) translateY(0)}40%{transform:translateX(-50%) translateY(-5px)}}
 .explore-name:not(:empty)::after{content:" →"}
 
 /* ---------- send me a message ---------- */
@@ -234,6 +243,8 @@ ol,ul{list-style:none}
   .fields{left:0;top:40%}
   .numbers-line{left:var(--m);top:auto;bottom:12%}
   .explore-title{left:var(--m);top:90px}
+  .explore-hint{bottom:84px}
+  .explore-next{bottom:24px}
   .message-title{margin-top:40px}
   .message-foot{flex-wrap:wrap;gap:12px 18px;font-size:13px}
   .foot-copy{width:100%}

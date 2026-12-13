@@ -44,10 +44,19 @@ export function createMessage(stage, { toTop }) {
   prompt.dataset.cv = 'scenes.message.prompt1,scenes.message.prompt2,scenes.message.prompt3';
 
   input.addEventListener('input', () => { send.disabled = !input.value.trim() || busy; });
+  // typing: a click (or tab) into the field tips the phone's foot towards you; sending sets it upright again, and so
+  // does leaving the field with nothing in it. Focus the page gives it itself (⌘K, after a send) leaves it as it is
+  let tiltGoal = 0, tilt = 0, selfFocus = false;
+  const lean = on => { tiltGoal = on && !EDITING ? 1 : 0; };
+  input.addEventListener('pointerdown', () => lean(true));
+  input.addEventListener('focus', () => { if (!selfFocus) lean(true); });
+  input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input && !input.value.trim()) lean(false); }, 120));
+  const focusQuietly = () => { selfFocus = true; input.focus({ preventScroll: true }); selfFocus = false; };
   form.addEventListener('submit', async e => {
     e.preventDefault();
     if (EDITING || busy) return;
     const value = input.value.trim(); if (!value) return;
+    lean(false);
     if (step === 'email') {
       bubble(value, 'me');
       input.value = ''; send.disabled = true;
@@ -55,7 +64,7 @@ export function createMessage(stage, { toTop }) {
       visitor = value; step = 'help';
       input.type = 'text'; input.autocomplete = 'off'; input.name = 'message';
       setPrompt('scenes.message.prompt2');
-      input.focus({ preventScroll: true });
+      focusQuietly();
       return;
     }
     if (step === 'help') {
@@ -127,6 +136,10 @@ export function createMessage(stage, { toTop }) {
   const out3 = v => 1 - Math.pow(1 - clamp(v), 3);
   function update(T, time, dt, tl) {
     M = tl.message;
+    // the tilt eases in and out on its own clock
+    tilt += (tiltGoal - tilt) * (1 - Math.exp(-dt * (tiltGoal > tilt ? 5 : 4)));
+    if (Math.abs(tiltGoal - tilt) < 1e-4) tilt = tiltGoal;
+    const tk = tilt * tilt * (3 - 2 * tilt);
     if (T > M - 3.2) loadPhones();
     const on = T > M - .65;
     root.classList.toggle('on', on);
@@ -137,10 +150,10 @@ export function createMessage(stage, { toTop }) {
     const rest = span(T, M + .7, M + 1.05);
     prompt.style.opacity = rest;
     root.querySelector('.message-foot').style.opacity = rest;
-    if (phones) { phones.update((T - (M - .58)) / 1.38); return; }
+    if (phones) { phones.setTilt?.(tk); phones.update((T - (M - .58)) / 1.38); return; }
     const e = span(T, M - .56, M + .45), k = out3(e);
     const blur = (1 - Math.min(1, e / .8)) * 14;
-    phone.style.transform = `translate3d(0,${((1 - k) * 6).toFixed(2)}vh,0) scale(${(4.6 - 3.6 * k).toFixed(4)}) rotateY(${(-(1 - k) * 28).toFixed(2)}deg) rotateZ(${((1 - k) * 8).toFixed(2)}deg)`;
+    phone.style.transform = `translate3d(0,${((1 - k) * 6).toFixed(2)}vh,0) scale(${(4.6 - 3.6 * k).toFixed(4)}) rotateY(${(-(1 - k) * 28).toFixed(2)}deg) rotateZ(${((1 - k) * 8).toFixed(2)}deg)${tk > 1e-3 && k > .999 ? ` translateY(${(-tk * 2).toFixed(2)}%) rotateX(${(17 * tk).toFixed(2)}deg)` : ''}`;
     phone.style.filter = blur > .05 ? `blur(${blur.toFixed(2)}px)` : '';
     phone.parentElement.style.opacity = Math.min(1, e / .12).toFixed(3);
     const g = span(T, M - .22, M + .45), gk = g * g;
@@ -154,5 +167,5 @@ export function createMessage(stage, { toTop }) {
     });
     glow.style.opacity = 0;
   }
-  return { update, layout() { phones?.layout(); }, focus: () => input.focus({ preventScroll: true }) };
+  return { update, layout() { phones?.layout(); }, focus: focusQuietly };
 }

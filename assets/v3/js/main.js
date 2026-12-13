@@ -70,22 +70,40 @@ function layout() {
 }
 
 // ---- the ruler down the right edge ----
+// the ticks run with the page; round the place you are at (its share of the whole page, down the screen) they
+// swell into a wave, longer and darker, which glides after you and ripples while you scroll
 const ruler = (() => {
   const c = document.querySelector('.ruler'), g = c.getContext('2d');
-  let last = -1;
+  let mark = -1, vel = 0, phase = 0, lastY = scrollY, quiet = false;
   return {
-    draw(force) {
-      const y = scrollY;
-      if (!force && Math.abs(y - last) < .5) return;
-      last = y;
-      const dpr = Math.min(2, devicePixelRatio || 1), W = 14, H = innerHeight;
+    draw(force, dt = 1 / 60) {
+      const y = scrollY, H = innerHeight, W = 28;
+      const most = Math.max(1, document.documentElement.scrollHeight - H);
+      const goal = 8 + clamp(y / most) * (H - 16);
+      if (mark < 0 || force) mark = goal;
+      // the crest follows where you are with a little give; the ripple grows with the speed of the scroll
+      const k = 1 - Math.exp(-dt * 7);
+      mark += (goal - mark) * k;
+      const speed = Math.abs(y - lastY) / Math.max(dt, 1e-3); lastY = y;
+      vel += (Math.min(1, speed / 2400) - vel) * (1 - Math.exp(-dt * (speed / 2400 > vel ? 10 : 2.5)));
+      phase += dt * (3 + 9 * vel);
+      const still = Math.abs(goal - mark) < .05 && vel < .002;
+      if (still && quiet && !force) return;
+      quiet = still;
+      const dpr = Math.min(2, devicePixelRatio || 1);
       if (c.width !== W * dpr || c.height !== H * dpr) { c.width = W * dpr; c.height = H * dpr; }
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-      const step = 8, off = (y * .25) % (step * 5);
+      const dark = nav.classList.contains('on-dark'), ink = dark ? '255,255,255' : '29,29,31';
+      const step = 8, off = (y * .25) % (step * 5), reach = 46;
       for (let i = -5; i * step < H + step * 5; i++) {
-        const yy = i * step - off, big = ((i % 5) + 5) % 5 === 0;
-        g.fillStyle = nav.classList.contains('on-dark') ? (big ? '#ffffffb0' : '#ffffff55') : big ? '#1d1d1f80' : '#1d1d1f30';
-        g.fillRect(W - (big ? 10 : 6), yy, big ? 10 : 6, 1);
+        const yy = i * step - off, big = ((i % 5) + 5) % 5 === 0, d = (yy - mark) / reach;
+        // the crest: a smooth swell, with a ripple running out of it while the page moves
+        const swell = Math.exp(-d * d), ripple = vel * .45 * Math.sin(d * 5.5 - phase) * Math.exp(-d * d / 4);
+        const w = Math.max(0, Math.min(1, swell + ripple));
+        const len = (big ? 10 : 6) + w * (big ? 14 : 12);
+        const a = (dark ? (big ? .45 : .25) : (big ? .4 : .18)) + w * (dark ? .55 : .62);
+        g.fillStyle = `rgba(${ink},${Math.min(1, a).toFixed(3)})`;
+        g.fillRect(W - len, Math.round(yy), len, 1);
       }
     }
   };
@@ -122,17 +140,97 @@ function frame(now) {
   if (Math.abs(target - T) < .0004) T = target;
   for (const s of scenes) s.update(T, time, dt, SLICE.get(s) || TL);
   nav.classList.toggle('on-dark', T > TL.expand + .55 && T < TL.message - .7);
-  ruler.draw();
+  ruler.draw(false, dt);
+  gate.frame();
   if (running) requestAnimationFrame(frame);
 }
 
 function scrollToT(target, smooth = true) {
   scrollTo({ top: target * vh, behavior: smooth && !still ? 'smooth' : 'instant' });
 }
+// a slow, even glide (the browser's own smooth scroll is too quick for a scene to play out in); any wheel or touch
+// takes over from it
+let gliding = null;
+function glideToT(target, ms = 2600) {
+  if (still) { scrollToT(target, false); return; }
+  const y0 = scrollY, y1 = target * vh, t0 = performance.now();
+  const stop = () => { gliding = null; removeEventListener('wheel', stop); removeEventListener('touchstart', stop); };
+  addEventListener('wheel', stop, { passive: true }); addEventListener('touchstart', stop, { passive: true });
+  const ease = v => v < .5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2;
+  const tick = now => {
+    if (gliding !== tick) return;
+    const v = Math.min(1, (now - t0) / ms);
+    scrollTo({ top: y0 + (y1 - y0) * ease(v), behavior: 'instant' });
+    if (v < 1) requestAnimationFrame(tick); else stop();
+  };
+  gliding = tick; requestAnimationFrame(tick);
+}
+
+// ---- the gallery holds the page: scrolling on moves the field, until Next (or ⌘C / Ctrl+C) goes on to the phone ----
+const gate = (() => {
+  const btn = explore.nextButton, at = () => TL.message - 1.2;
+  let open = !!CV, held = false;
+  const born = performance.now();
+  let prevY = scrollY / vh;
+  const holding = () => !open && !projectOpen && !gliding;
+  const limit = () => at() * vh;
+  function go() {
+    open = true; btn.classList.remove('held');
+    glideToT(ANCHOR.message);
+  }
+  btn.addEventListener('click', go);
+  addEventListener('keydown', e => {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'c') return;
+    // only in the gallery, and never in place of copying something chosen
+    if (T < TL.expand + .3 || T > at() + .2 || projectOpen) return;
+    if (String(getSelection?.() || '') || e.target.closest?.('input,textarea,[contenteditable]')) return;
+    e.preventDefault(); go();
+  });
+  // past the gallery's end: the page stays, and the field takes the scroll
+  addEventListener('wheel', e => {
+    if (!holding() || e.deltaY <= 0) return;
+    const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? vh : 1);
+    if (scrollY + dy <= limit()) return;
+    e.preventDefault();
+    const over = scrollY + dy - Math.max(scrollY, limit());
+    if (scrollY < limit()) scrollTo({ top: limit(), behavior: 'instant' });
+    explore.nudge(e.deltaX * .5, over);
+  }, { passive: false });
+  let ty = null;
+  addEventListener('touchstart', e => { ty = e.touches[0]?.clientY ?? null; }, { passive: true });
+  addEventListener('touchmove', e => {
+    const y = e.touches[0]?.clientY; if (y == null || ty == null) return;
+    const dy = ty - y; ty = y;
+    if (!holding() || dy <= 0 || scrollY < limit() - 2) return;
+    e.preventDefault(); explore.nudge(0, dy);
+  }, { passive: false });
+  addEventListener('keydown', e => {
+    if (!holding() || scrollY < limit() - 2 || e.target.closest?.('input,textarea,[contenteditable]')) return;
+    const by = { ArrowDown: 80, PageDown: vh * .8, ' ': vh * .8, End: vh * .8 }[e.key];
+    if (by && !e.shiftKey) { e.preventDefault(); explore.nudge(0, by); }
+  });
+  return {
+    // whatever else moved the page past the end (a fling, the scrollbar) is brought back to it
+    frame() {
+      // a page that starts (or is restored) past the gallery is already through it
+      if (performance.now() < born + 800 && scrollY > limit() + 1) open = true;
+      if (holding() && scrollY > limit() + 1) scrollTo({ top: limit(), behavior: 'instant' });
+      // scrolled back up into the gallery: it holds again next time (only going up, so a jump down to the phone
+      // that passes through the gallery leaves it open)
+      const y = scrollY / vh;
+      if (open && !gliding && !CV && y < prevY - .001 && y < at() - .5 && y > TL.expand) open = false;
+      prevY = y;
+      const h = holding() && scrollY >= limit() - 2;
+      if (h !== held) { held = h; btn.classList.toggle('held', h); }
+    },
+    open() { open = true; }
+  };
+})();
 
 // ---- contact: the button and ⌘K / Ctrl+K go to the phone ----
 function goContact() {
   if (projectOpen) closeProject(false);
+  gate.open();
   scrollToT(ANCHOR.message);
   // focus the phone once it has arrived (a hidden field can't take focus)
   const t0 = performance.now();
@@ -175,7 +273,7 @@ function route(path, first) {
   if (m) { openProject(decodeURIComponent(m[1]), false); return; }
   if (projectOpen) closeProject(false);
   document.title = baseTitle;
-  if (/^\/(contact|studio)\/?$/.test(path)) { if (first) requestAnimationFrame(() => scrollToT(ANCHOR.message, false)); }
+  if (/^\/(contact|studio)\/?$/.test(path)) { gate.open(); if (first) requestAnimationFrame(() => scrollToT(ANCHOR.message, false)); }
 }
 
 // ---- start ----

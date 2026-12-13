@@ -307,7 +307,7 @@ export function createPhones(host, { phoneEl, screenEl }) {
     screenTex.needsUpdate = true; dirty = true; if (lastS >= 0) update(lastS);
   }
 
-  let dims = null, phones = null, W = 0, H = 0, P = 1, home = [0, 0], dirty = true, lastS = -1;
+  let dims = null, phones = null, W = 0, H = 0, P = 1, home = [0, 0], dirty = true, lastS = -1, tilt = 0, lastTilt = -1;
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 100000);
   let target = null;
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.RawShaderMaterial({
@@ -381,15 +381,21 @@ export function createPhones(host, { phoneEl, screenEl }) {
   function update(s) {
     if (!phones) return;
     s = clamp(s, 0, 1);
-    if (!dirty && Math.abs(s - lastS) < 1e-6) return;
-    dirty = false; lastS = s;
+    // typing: the phone at rest tips its foot towards you, seen nearer so the foot opens out wider than the top
+    const te = tilt * sm(.97, 1, s);
+    if (!dirty && Math.abs(s - lastS) < 1e-6 && Math.abs(te - lastTilt) < 1e-5) return;
+    dirty = false; lastS = s; lastTilt = te;
+    const dist = H * (2.4 - 1.25 * te);
+    if (Math.abs(camera.position.z - dist) > .01) {
+      camera.position.z = dist; camera.fov = 2 * Math.atan(H / 2 / dist) / D; camera.far = dist * 40; camera.updateProjectionMatrix();
+    }
     const [C, L, R] = phones;
     // the middle phone: while the lens holds, its size is a part of the screen's height; then of the page phone
     const lensA = PATH.sizeLens(s) * H / P, restA = PATH.size(s);
     const a = s <= .2 ? lensA : s >= .26 ? restA : lensA + (restA - lensA) * sm(.2, .26, s);
     const to = sm(.1, .45, s);
     const mx = home[0] * to, my = home[1] * to;
-    place(C, a, mx, my, PATH.yaw(s));
+    place(C, a, mx, my + te * P * .03, PATH.yaw(s), 0, -17 * te);
     // the two either side
     const sideOn = s > .1 && s < .999;
     L.visible = R.visible = sideOn;
@@ -417,5 +423,7 @@ export function createPhones(host, { phoneEl, screenEl }) {
     if (!on) { screenEl.style.transform = ''; screenEl.style.visibility = ''; shown = null; dirty = true; }
   }
   layout();
-  return { layout, update, show, canvas };
+  // 0: upright; 1: tipped towards you for typing
+  const setTilt = v => { tilt = clamp(v, 0, 1); };
+  return { layout, update, show, canvas, setTilt };
 }

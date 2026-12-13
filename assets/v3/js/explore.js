@@ -168,6 +168,8 @@ export function createExplore(stage, { open }) {
   const title = root.querySelector('.explore-title'), hint = root.querySelector('.explore-hint'), nameEl = root.querySelector('.explore-name');
   root.querySelector('.explore-hint-text').textContent = t('scenes.explore.hint');
   if (!t('scenes.explore.hint')) hint.hidden = true;
+  const nextBtn = root.querySelector('.explore-next');
+  nextBtn.querySelector('.explore-next-label').textContent = t('scenes.explore.next') || 'Next';
   title.textContent = lines('scenes.explore.title').join('\n');
 
   // ---- the numbers line, letter by letter ----
@@ -338,6 +340,7 @@ export function createExplore(stage, { open }) {
   const anchor = (P, drift) => [Z * P.w / 2 + drag.ox, Z * P.h / 2 + drag.oy + drift];
   // whether the window waits empty for the falling cards (set from main when the cards are drawn in WebGL)
   let veiledAt = null;
+  const pend = [0, 0];
   let E = {}, state = { x: 0, y: 0, w: 1, h: 1, look: looksAt(0), out: null, off: [0, 0] }, throwV = [0, 0];
   function update(T, time, dt, tl) {
     E = tl;
@@ -373,6 +376,12 @@ export function createExplore(stage, { open }) {
     root.style.opacity = !gl || !painted ? String(1 - leave) : '';
     // the glide after a throw
     const step = Math.min(dt, .05);
+    // scrolling while the page holds at the gallery moves the field instead, eased in
+    if (pend[0] || pend[1]) {
+      const k = 1 - Math.exp(-step * 10), mx = pend[0] * k, my = pend[1] * k;
+      drag.ox += mx; drag.oy += my; pend[0] -= mx; pend[1] -= my;
+      if (Math.abs(pend[0]) < .3 && Math.abs(pend[1]) < .3) pend[0] = pend[1] = 0;
+    }
     if (!drag.on && (drag.vx || drag.vy)) {
       drag.ox -= drag.vx * step; drag.oy -= drag.vy * step;
       const k = Math.exp(-step * 3.2); drag.vx *= k; drag.vy *= k;
@@ -390,6 +399,9 @@ export function createExplore(stage, { open }) {
     title.style.opacity = span(T, E.expand + .45, E.expand + .85) * (1 - span(T, E.message - 1.15, E.message - .85));
     title.style.transform = `translateY(${(1 - span(T, E.expand + .45, E.expand + .85)) * 30}px)`;
     hint.style.opacity = span(T, E.expand + .6, E.expand + .9) * (1 - leave);
+    const nextOn = span(T, E.expand + .6, E.expand + .9) * (1 - span(T, E.message - 1.15, E.message - .95));
+    nextBtn.style.opacity = nextOn.toFixed(3);
+    nextBtn.classList.toggle('shown', nextOn > .5);
     // as the window opens out the field grows about the window's middle, from the panel's three rows to a piece and
     // a half on the whole screen
     const zoom = Math.pow(Z, grow - 1), F = anchor(P, drift);
@@ -450,5 +462,7 @@ export function createExplore(stage, { open }) {
   // keyboard: the flat tiles stay focusable links under the lens
   tilesEl.addEventListener('focusin', e => { const a = e.target.closest('.tile'); if (a) nameEl.textContent = a.getAttribute('aria-label'); });
 
-  return { layout, update, placesAt, setVeil: fn => { veiledAt = fn; } };
+  // the page's scroll, taken by the field while the page holds at the gallery
+  const nudge = (dx, dy) => { pend[0] += dx; pend[1] += dy; };
+  return { layout, update, placesAt, nudge, nextButton: nextBtn, setVeil: fn => { veiledAt = fn; } };
 }

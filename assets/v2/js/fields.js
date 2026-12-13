@@ -167,6 +167,15 @@ export const FIELDS = /*FIELDS*/[
 "type": "text"
 },
 {
+"scene": "Explore work",
+"section": "Title",
+"key": "scenes.explore.next",
+"label": "Next button (bottom middle)",
+"default": "Next",
+"type": "text",
+"hint": "The gallery holds here until this is pressed (or ⌘C / Ctrl+C), then the page glides on to the message phone."
+},
+{
 "scene": "Message",
 "section": "Headline",
 "key": "scenes.message.title1",
