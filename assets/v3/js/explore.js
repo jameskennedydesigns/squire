@@ -5,7 +5,7 @@
 // towards the edges into split-colour rays, the way light does through glass.
 // A fast throw draws them out along the way it goes.
 // Without WebGL (and in the Site Editor's Edit mode) the same field shows flat.
-import { t, lines, esc, thumb, mediaHTML, deal, rng, clamp, lerp, span, EDITING, cardSize } from './content.js';
+import { t, lines, esc, thumb, mediaHTML, deal, rng, clamp, lerp, span, EDITING } from './content.js';
 const smooth = v => v * v * (3 - 2 * v);
 
 const VERT = `attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
@@ -16,6 +16,7 @@ uniform float dpr;
 uniform vec4 win;      // the window: x, y, w, h in page pixels
 uniform vec2 period;   // the field repeats every period page pixels
 uniform vec2 off;      // where the field is: page pixels
+uniform float zoom;    // how large the field is seen: 1 opened out, smaller while it is the panel
 uniform vec3 dFlare, dPrism, dBend, dTunnel;
 uniform vec2 throwV;   // how fast it is being thrown, page pixels a second
 uniform vec2 warp;     // the way out: every point pulled towards the middle (k) and seen nearer (z), drawn out into rays
@@ -30,7 +31,7 @@ vec3 spectrum(float t) {
   vec3 c = clamp(abs(mod(t * 4.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
   return mix(vec3(1.0), c, 0.85);
 }
-vec3 field(vec2 p) { return texture2D(tex, (p + off) / period).rgb; }
+vec3 field(vec2 p) { return texture2D(tex, (p / zoom + off) / period).rgb; }
 
 void main() {
   vec2 px = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y) / dpr;
@@ -184,21 +185,27 @@ export function createExplore(stage, { open }) {
   // ---- the field: every project picture in columns, one block that repeats every way ----
   const items = deal();
   const tiles = [];
-  let PW = 1, PH = 1, vw = 0, vh = 0;
+  let PW = 1, PH = 1, vw = 0, vh = 0, Z = 1;
+  // the panel beside the numbers holds three rows of pieces, whole, edge to edge: the brands stack is dealt into
+  // them row by row. Opened out, the field is seen Z times larger, so the screen is a piece and a half high.
+  // The field is laid out at that opened-out size (so it stays sharp there) and seen smaller while it is the panel.
+  const ROWS = 3;
   function buildTiles() {
     vw = innerWidth; vh = innerHeight;
-    const small = vw < 700;
-    // every piece the size of the brands stack's cards: the cards dealt into the window are its pieces
-    const { w, h } = cardSize(vw), gap = small ? 8 : 14;
+    const small = vw < 700, P = panel();
+    const cols0 = Math.max(2, Math.round(P.w / (P.h / ROWS * .78)));
+    const cw0 = P.w / cols0, ch0 = P.h / ROWS;
+    Z = Math.max(1, Math.min(vh / (1.5 * ch0), vw / (1.6 * cw0)));
+    const cw = cw0 * Z, ch = ch0 * Z, gap = (small ? 6 : 10) * Z, w = cw - gap, h = ch - gap;
     const n = Math.max(1, items.length);
     // wide and tall enough that the block never shows twice across the screen
-    const cols = Math.max(small ? 3 : 4, Math.ceil(vw * 1.25 / (w + gap)));
-    const perCol = Math.max(3, Math.ceil(Math.max(n, cols * 3) / cols), Math.ceil(vh * 1.25 / (h + gap)));
-    PW = cols * (w + gap); PH = perCol * (h + gap);
+    const cols = Math.max(cols0 + 1, Math.ceil(vw * 1.25 / cw));
+    const perCol = Math.max(ROWS + 1, Math.ceil(n / cols), Math.ceil(vh * 1.25 / ch));
+    PW = cols * cw; PH = perCol * ch;
     const place = [];
     for (let i = 0; i < cols * perCol; i++) {
       const c = i % cols, r = Math.floor(i / cols), it = items[(i * 7 + r * 3) % n] || { src: '', slug: '', title: '' };
-      place.push({ it, m: thumb(it.src, 'l'), x: gap / 2 + c * (w + gap), y: gap / 2 + r * (h + gap), w, h, c });
+      place.push({ it, m: thumb(it.src, 'l'), x: gap / 2 + c * cw, y: gap / 2 + r * ch, w, h, c });
     }
     tilesEl.style.height = PH + 'px'; tilesEl.style.width = PW + 'px';
     tilesEl.innerHTML = place.map((p, j) => `<a class="tile" href="/projects/${esc(p.it.slug)}/" data-project-link="${esc(p.it.slug)}" data-i="${j}" aria-label="${esc(p.it.title)}" style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px;width:${p.w.toFixed(1)}px;height:${p.h.toFixed(1)}px">${mediaHTML(p.m, p.it.title)}</a>`).join('');
@@ -223,7 +230,7 @@ export function createExplore(stage, { open }) {
       const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-      ['tex', 'res', 'dpr', 'win', 'period', 'off', 'dFlare', 'dPrism', 'dBend', 'dTunnel', 'throwV', 'warp', 'whiten', 'burst', 'lift', 'veil'].forEach(n => { U[n] = gl.getUniformLocation(prog, n); });
+      ['tex', 'res', 'dpr', 'win', 'period', 'off', 'dFlare', 'dPrism', 'dBend', 'dTunnel', 'throwV', 'warp', 'whiten', 'burst', 'lift', 'veil', 'zoom'].forEach(n => { U[n] = gl.getUniformLocation(prog, n); });
       texObj = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, texObj);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([11, 11, 12]));
       paintCanvas = document.createElement('canvas');
@@ -330,6 +337,9 @@ export function createExplore(stage, { open }) {
   // the field holds still while the window is a panel (so the cards that fill it stay where they land), then
   // drifts up as you scroll through, easing into its pace
   const driftAt = (T, tl) => { const d = T - tl.expand; return vh * .55 * (d <= 0 ? 0 : d < .8 ? d * d / 1.6 : d - .4); };
+  // the field's point under the window's middle: the panel's top-left corner sits on a piece's corner, so the panel
+  // shows whole rows and columns; dragging and scrolling move it on from there
+  const anchor = (P, drift) => [Z * P.w / 2 + drag.ox, Z * P.h / 2 + drag.oy + drift];
   // whether the window waits empty for the falling cards (set from main when the cards are drawn in WebGL)
   let veiledAt = null;
   let E = {}, state = { x: 0, y: 0, w: 1, h: 1, look: looksAt(0), out: null, off: [0, 0] }, throwV = [0, 0];
@@ -384,15 +394,16 @@ export function createExplore(stage, { open }) {
     title.style.opacity = span(T, E.expand + .45, E.expand + .85) * (1 - span(T, E.message - 1.15, E.message - .85));
     title.style.transform = `translateY(${(1 - span(T, E.expand + .45, E.expand + .85)) * 30}px)`;
     hint.style.opacity = span(T, E.expand + .6, E.expand + .9) * (1 - leave);
-    // as the window opens out the pieces stay where they are on the screen: more of the field comes into view round them
-    const restY = P.y + (1 - rise) * vh * .95;
+    // as the window opens out the field grows about the window's middle, from the panel's three rows to a piece and
+    // a half on the whole screen
+    const zoom = Math.pow(Z, grow - 1), F = anchor(P, drift);
     const veil = veiledAt && T < E.expand && veiledAt(T) ? 1 : 0;
-    state = { x, y, w, h, look, out, veil, off: [drag.ox + (PW - vw) / 2 + (x - P.x), drag.oy + drift + (y - restY)] };
+    state = { x, y, w, h, look, out, veil, zoom, off: [F[0] - w / 2 / zoom, F[1] - h / 2 / zoom] };
     tilesEl.style.visibility = veil ? 'hidden' : '';
     // flat field: same window, the block shifted (it repeats, so a shift past its size starts over)
     if (!gl || !painted) {
-      const z = w / vw, ox = Math.min(wrap(state.off[0], PW), Math.max(0, PW - vw)), oy = Math.min(wrap(state.off[1], PH), Math.max(0, PH - vh));
-      tilesEl.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${z.toFixed(4)}) translate3d(${(-ox).toFixed(1)}px,${(-oy).toFixed(1)}px,0)`;
+      const ox = Math.min(wrap(state.off[0], PW), Math.max(0, PW - w / zoom)), oy = Math.min(wrap(state.off[1], PH), Math.max(0, PH - h / zoom));
+      tilesEl.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${zoom.toFixed(4)}) translate3d(${(-ox).toFixed(1)}px,${(-oy).toFixed(1)}px,0)`;
       tilesEl.style.transformOrigin = '0 0';
     }
     if (gl && painted) draw();
@@ -405,6 +416,7 @@ export function createExplore(stage, { open }) {
     gl.uniform4f(U.win, state.x, state.y, Math.max(1, state.w), Math.max(1, state.h));
     gl.uniform2f(U.period, PW, PH);
     gl.uniform2f(U.off, wrap(state.off[0], PW), wrap(state.off[1], PH));
+    gl.uniform1f(U.zoom, state.zoom || 1);
     gl.uniform3f(U.dFlare, ...L.flare); gl.uniform3f(U.dPrism, ...L.prism); gl.uniform3f(U.dBend, ...L.bend); gl.uniform3f(U.dTunnel, ...L.tunnel);
     gl.uniform2f(U.throwV, throwV[0], throwV[1]);
     const o = state.out || { k: 0, z: 1, whiten: 0, burst: 0, lift: 0 };
@@ -417,7 +429,7 @@ export function createExplore(stage, { open }) {
     const lx = (cx - state.x) / state.w, ly = (cy - state.y) / state.h;
     if (lx < 0 || lx > 1 || ly < 0 || ly > 1) return -1;
     const [qx, qy] = sourceOf(lx, ly, state.w / state.h, state.look);
-    const px = wrap(qx * state.w + state.off[0], PW), py = wrap(qy * state.h + state.off[1], PH);
+    const z = state.zoom || 1, px = wrap(qx * state.w / z + state.off[0], PW), py = wrap(qy * state.h / z + state.off[1], PH);
     return tiles.findIndex(p => px >= p.x && px <= p.x + p.w && py >= p.y && py <= p.y + p.h);
   }
   // where the window and the pieces in it are while it rises beside the numbers (before it opens out):
@@ -426,17 +438,17 @@ export function createExplore(stage, { open }) {
     if (!tiles.length) return null;
     const P = panel();
     const rise = span(T, tl.numbers - .35, tl.numbers + .15, v => 1 - Math.pow(1 - clamp(v), 3));
-    const x = P.x, y = P.y + (1 - rise) * vh * .95, w = P.w, h = P.h;
-    const ox = wrap(drag.ox + (PW - vw) / 2, PW), oy = wrap(drag.oy + driftAt(T, tl), PH);
+    const x = P.x, y = P.y + (1 - rise) * vh * .95, w = P.w, h = P.h, z = 1 / Z;
+    const F = anchor(P, driftAt(T, tl)), fx = wrap(F[0], PW), fy = wrap(F[1], PH);
     const out = [];
     for (const p of tiles) for (let kx = -1; kx <= 1; kx++) for (let ky = -1; ky <= 1; ky++) {
-      const l = p.x + kx * PW - ox, t = p.y + ky * PH - oy;
-      const seen = Math.max(0, Math.min(w, l + p.w) - Math.max(0, l)) * Math.max(0, Math.min(h, t + p.h) - Math.max(0, t));
-      if (seen < 1) continue;   // every piece that shows at all, even a sliver at the edge
-      out.push({ x: x + l, y: y + t, w: p.w, h: p.h, src: p.it.src, slug: p.it.slug });
+      const l = (p.x + kx * PW - fx) * z + w / 2, t = (p.y + ky * PH - fy) * z + h / 2, pw = p.w * z, ph = p.h * z;
+      const seen = Math.max(0, Math.min(w, l + pw) - Math.max(0, l)) * Math.max(0, Math.min(h, t + ph) - Math.max(0, t));
+      if (seen < 1) continue;
+      out.push({ x: x + l, y: y + t, w: pw, h: ph, src: p.it.src, slug: p.it.slug });
     }
-    // the middle of the window first
-    out.sort((a, b) => Math.hypot(a.x + a.w / 2 - x - w / 2, a.y + a.h / 2 - y - h / 2) - Math.hypot(b.x + b.w / 2 - x - w / 2, b.y + b.h / 2 - y - h / 2));
+    // the order they are filled in: the top row from the left, then the next row down
+    out.sort((a, b) => Math.round(a.y - b.y) || a.x - b.x);
     return { win: { x, y, w, h, round: vw < 900 ? 18 : 24 }, tiles: out };
   }
   // keyboard: the flat tiles stay focusable links under the lens
