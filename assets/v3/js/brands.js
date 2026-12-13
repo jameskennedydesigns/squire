@@ -1,7 +1,7 @@
 // "For brands who (don't) settle for small": the line rides across the screen
 // through a fanned stack of project covers. Letters crossing the stack light up,
 // letters arriving at the right edge tumble in.
-import { t, esc, thumb, mediaHTML, COVERS, deal, clamp, span, EDITING } from './content.js';
+import { t, esc, thumb, mediaHTML, COVERS, deal, clamp, span, EDITING, cvImg } from './content.js';
 
 export function createBrands(stage, { open, stack: withStack = true }) {
   const root = stage.querySelector('.brands');
@@ -12,7 +12,7 @@ export function createBrands(stage, { open, stack: withStack = true }) {
   const chars = [...ride.children].map(el => ({ el, x: 0, w: 0, hit: false, tz: '' }));
 
   const pool = withStack ? [...COVERS, ...deal(2)].slice(0, 9) : [];
-  stack.innerHTML = pool.map((p, i) => `<a class="scard" href="/projects/${esc(p.slug)}/" data-project-link="${esc(p.slug)}" tabindex="-1" aria-label="${esc(p.title)}">${mediaHTML(thumb(p.src, 'l'), p.title)}</a>`).join('');
+  stack.innerHTML = pool.map((p, i) => `<a class="scard" href="/projects/${esc(p.slug)}/" data-project-link="${esc(p.slug)}"${cvImg(p.slug, p.src)} tabindex="-1" aria-label="${esc(p.title)}">${mediaHTML(thumb(p.src, 'l'), p.title)}</a>`).join('');
   const cards = [...stack.children];
   stack.addEventListener('click', e => { const a = e.target.closest('[data-project-link]'); if (!a || EDITING) return; e.preventDefault(); open(a.dataset.projectLink); });
 

@@ -2,7 +2,7 @@
 // arrow. On the right, that project's pictures hang in a slowly turning field:
 // a cluster around its cover (the one solid, slightly larger card) and a cloud
 // of small pieces drifting through depth. Each project gets the same field.
-import { t, esc, thumb, mediaHTML, WORK, rng, clamp, lerp, EDITING } from './content.js';
+import { t, esc, thumb, mediaHTML, WORK, rng, clamp, lerp, EDITING, imgSpec } from './content.js';
 import { isDark, onTheme } from './theme.js';
 // one arrow, drawn, for the list and its button alike: a typed arrow is a different width in every font and got cut off
 const ARROW = '<svg viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="miter"><path d="M0 8h18M11 1l7 7-7 7"/></svg>';
@@ -42,6 +42,7 @@ export function createList(stage, { open, fields: withFields = true }) {
       const m = thumb(src, kind === 'dust' ? 's' : kind === 'lead' ? 'l' : 's');
       if (m) c.innerHTML = mediaHTML(m, kind === 'lead' ? f.w.title : '');
       else { c.classList.add('blank'); if (kind !== 'dust') c.textContent = kind === 'lead' ? f.w.title : ''; }
+      if (EDITING) { const spec = imgSpec(f.w.slug, src); if (spec) { c.dataset.cvP = f.w.slug; c.dataset.cvImg = spec; } }
       if (kind === 'lead') { c.href = `/projects/${f.w.slug}/`; c.dataset.projectLink = f.w.slug; c.setAttribute('aria-label', f.w.title); c.tabIndex = -1; }
       el.append(c);
       // a resting place in the field: the lead sits forward in the middle

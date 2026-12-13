@@ -146,6 +146,12 @@ body.canvas-on #btn-canvas{display:none}
 .pick img,.pick video{width:100%;height:100%;object-fit:cover;display:block}
 .pick-drop{border:1.5px dashed var(--line);padding:18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .pick-drop.drop{border-color:var(--fg);background:var(--soft)}
+.pk-size{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;align-items:center;padding:14px 16px;background:var(--soft);border:1px solid var(--line)}
+.pk-size .frame{grid-row:span 3;display:grid;place-items:center;width:84px;height:84px}
+.pk-size .frame i{display:block;border:1.5px solid var(--fg);background:repeating-linear-gradient(135deg,transparent 0 6px,color-mix(in srgb,var(--fg) 10%,transparent) 6px 7px)}
+.pk-size b{font-size:15px;font-variant-numeric:tabular-nums}
+.pk-size span{color:var(--muted,#6e6e73);font-size:12.5px;margin-left:8px}
+.pk-size .hint{grid-column:2;margin:0}
 .modal{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .modal .box{background:var(--bg);width:min(760px,100%);max-height:100%;display:flex;flex-direction:column;gap:14px;padding:24px}
 .modal h2{margin:0;font:700 26px/1.2 var(--display);letter-spacing:-.02em}
@@ -1089,12 +1095,31 @@ const DATA = /*__DATA__*/null;
     else if (kind === 'pimg') setPath(key === 'cover' ? `projects.${projIndex()}.image` : `projects.${projIndex()}.case.${key}`, ref || '');
   }
   // opts.scene: a scene image, which can go back to its default or be removed from the site
+  // The block a picture goes in, measured on the canvas: its size on screen, its shape, and the file size that keeps it sharp.
+  const shapeOf = (w, h) => {
+    const r = w / h, named = [[1, '1:1'], [4 / 5, '4:5'], [3 / 4, '3:4'], [2 / 3, '2:3'], [9 / 16, '9:16'], [5 / 4, '5:4'], [4 / 3, '4:3'], [3 / 2, '3:2'], [16 / 10, '16:10'], [16 / 9, '16:9'], [21 / 9, '21:9']];
+    const best = named.reduce((a, b) => Math.abs(Math.log(b[0] / r)) < Math.abs(Math.log(a[0] / r)) ? b : a);
+    const name = Math.abs(Math.log(best[0] / r)) < .035 ? best[1] : (r >= 1 ? r.toFixed(2) + ':1' : '1:' + (1 / r).toFixed(2));
+    return `${name} ${r > 1.04 ? 'landscape' : r < .96 ? 'portrait' : 'square'}`;
+  };
+  function sizePanel(sz) {
+    if (!sz || !(sz.w > 0) || !(sz.h > 0)) return '';
+    const w = Math.round(sz.w), h = Math.round(sz.h), k = Math.min(76 / w, 76 / h);
+    const big = (n, m) => Math.ceil(n * m / 10) * 10;
+    return `<div class="pk-size" aria-label="Size of this block">
+      <div class="frame" aria-hidden="true"><i style="width:${Math.round(w * k)}px;height:${Math.round(h * k)}px"></i></div>
+      <div><b>${w} × ${h} px</b><span>this block on a ${Math.round(sz.vw || 1440)} px wide screen · ${shapeOf(w, h)}</span></div>
+      <div><b>${big(w, 2)} × ${big(h, 2)} px</b><span>best upload: twice the block, for sharp screens. Same shape, or larger; it is resized for the web.</span></div>
+      ${sz.note ? `<p class="hint">${esc(sz.note)}</p>` : '<p class="hint">Another shape is cropped to fill the block, from the middle.</p>'}
+    </div>`;
+  }
   function pickImage(title, opts = {}) {
     return new Promise(resolve => {
       const root = document.getElementById('modal-root');
       const done = v => { root.innerHTML = ''; resolve(v); };
       root.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="pk"><div class="box">
         <h2 id="pk">${esc(title)}</h2>
+        ${sizePanel(opts.size)}
         ${assets ? `<div class="pick-drop" id="pk-drop"><label class="btn" style="cursor:pointer">Upload from your computer<input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" hidden id="pk-file"></label><span class="hint">or drop a file here. Large photos are resized for the web.</span></div>` : '<p class="hint">Uploading needs edit access to this page.</p>'}
         <div><div class="eyebrow" style="margin-bottom:8px">Or use one you already uploaded</div><div class="pick" id="pk-grid"><span class="hint">Loading…</span></div></div>
         <div class="url" style="display:flex;gap:8px"><input class="f" id="pk-url" placeholder="Or paste an image URL / site path (assets/img/…)"><button class="btn ghost small" type="button" id="pk-use">Use</button></div>
@@ -1320,11 +1345,14 @@ const DATA = /*__DATA__*/null;
     pop.remove(); pop = null;
     if (reload && dirty) cvLoad(true);
   }
-  async function editImage(spec, slug) {
+  async function editImage(spec, slug, size) {
     closePop(true);
-    if (spec.includes(',')) return editImageSet(spec.split(','));
+    if (spec.includes(',')) return editImageSet(spec.split(','), size);
     const m = spec.match(/^@pimg:(.+)$/);
-    const ref = await pickImage('Replace this image or video', m ? {} : { scene: /^scenes\./.test(spec), hasDefault: !!(byKey[spec] || {}).default });
+    if (size && m && m[1] === 'cover') size = { ...size, note: 'This picture is also the project page’s full-screen cover: upload at least 2880 × 1800 px to keep it sharp there.' };
+    const proj = m ? state.site.projects.find(p => p.slug === slug) : null;
+    const where = m ? ` · ${(proj && proj.title) || slug} · ${m[1] === 'cover' ? 'cover' : m[1].replace(/^gallery(\d+)$/, 'gallery image $1').replace(/^image(\d)$/, 'extra image $1')}` : '';
+    const ref = await pickImage((m && !size?.filled ? 'Add an image or video' : 'Replace this image or video') + where, { ...(m ? {} : { scene: /^scenes\./.test(spec), hasDefault: !!(byKey[spec] || {}).default }), size });
     if (ref === null) return;
     if (m) {
       const i = Math.max(0, state.site.projects.findIndex(p => p.slug === slug));
@@ -1340,7 +1368,7 @@ const DATA = /*__DATA__*/null;
   }
 
   // A set of images behind one spot on the canvas (the entry photos): pick a slot, replace it, come back.
-  async function editImageSet(keys) {
+  async function editImageSet(keys, size) {
     const root = document.getElementById('modal-root');
     const cur = k => has(state.images, k) ? state.images[k] : (byKey[k] || {}).default || '';
     const thumb = v => {
@@ -1359,7 +1387,7 @@ const DATA = /*__DATA__*/null;
       });
       if (!key) { root.innerHTML = ''; return; }
       const f = byKey[key] || {};
-      const ref = await pickImage('Replace ' + (f.label || 'this image').toLowerCase(), { scene: true, hasDefault: !!f.default });
+      const ref = await pickImage('Replace ' + (f.label || 'this image').toLowerCase(), { scene: true, hasDefault: !!f.default, size });
       if (ref === null) continue;
       if (ref === undefined) delete state.images[key]; else state.images[key] = ref;
       const ok = await saveNow();
@@ -1391,9 +1419,44 @@ const DATA = /*__DATA__*/null;
       [data-cv-img]:hover:not(:has([data-cv]:hover)){outline:3px dashed #2f6fed!important;outline-offset:-3px}
       [data-cv],[data-cv-img]{pointer-events:auto!important}
       a[data-project],a[data-project-link]{cursor:pointer!important}
-      .spotlight,.entry-spotlight,.button-pixels{display:none!important}`;
+      .spotlight,.entry-spotlight,.button-pixels{display:none!important}
+      .cv-dims{position:fixed;z-index:2147483647;pointer-events:none;padding:5px 8px;border-radius:6px;background:#2f6fed;color:#fff;font:600 11px/1 -apple-system,BlinkMacSystemFont,Inter,sans-serif;letter-spacing:.01em;white-space:nowrap;font-variant-numeric:tabular-nums;box-shadow:0 4px 14px #0003}
+      .cv-dims-box{position:fixed;z-index:2147483646;pointer-events:none;outline:2px dashed #2f6fed;outline-offset:-2px}`;
     document.head.append(st);
     const slugOf = el => { const h = el.closest('[data-cv-p]'); return h ? h.dataset.cvP : null; };
+    // the picture under a point: a marked element, or a card drawn in WebGL (the site answers __cvPick)
+    const imageAt = (x, y, t) => {
+      const el = (t && t.closest('[data-cv-img]')) || document.elementsFromPoint(x, y).find(n => n.dataset && n.dataset.cvImg);
+      if (el) { const r = el.getBoundingClientRect(); return { spec: el.dataset.cvImg, slug: slugOf(el), rect: { x: r.left, y: r.top, w: r.width, h: r.height }, filled: !!el.querySelector('img,video') }; }
+      const g = window.__cvPick && window.__cvPick(x, y);
+      return g ? { ...g, filled: true } : null;
+    };
+    const sizeOf = hit => ({ w: hit.rect.w, h: hit.rect.h, vw: innerWidth, filled: hit.filled });
+    // every picture block shows its size while the pointer is over it
+    const dims = document.createElement('div'), dimsBox = document.createElement('div');
+    dims.className = 'cv-dims'; dimsBox.className = 'cv-dims-box'; dims.hidden = dimsBox.hidden = true;
+    document.body.append(dimsBox, dims);
+    let hoverAt = null, hoverRaf = 0;
+    const showDims = () => {
+      hoverRaf = 0;
+      const p = hoverAt; if (!p) return;
+      const t = document.elementFromPoint(p.x, p.y);
+      const overText = t && t.closest && t.closest('[data-cv]');
+      const hit = !overText || (t.closest('[data-cv-img]') && !t.closest('[data-cv-img]').contains(overText)) ? imageAt(p.x, p.y, t) : null;
+      dims.hidden = dimsBox.hidden = !hit;
+      if (!hit) return;
+      const r = hit.rect;
+      dims.textContent = `${Math.round(r.w)} × ${Math.round(r.h)} px`;
+      dimsBox.hidden = !!(t && t.closest && t.closest('[data-cv-img]'));   // a marked block has its own outline
+      Object.assign(dimsBox.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+      const bw = dims.offsetWidth, bh = dims.offsetHeight;
+      dims.style.left = Math.max(4, Math.min(innerWidth - bw - 4, r.x + 8)) + 'px';
+      dims.style.top = Math.max(4, Math.min(innerHeight - bh - 4, r.y + r.h - bh - 8 < r.y + 4 ? r.y + 4 : r.y + r.h - bh - 8)) + 'px';
+    };
+    addEventListener('pointermove', e => { hoverAt = { x: e.clientX, y: e.clientY }; if (!hoverRaf) hoverRaf = requestAnimationFrame(showDims); }, true);
+    addEventListener('scroll', () => { if (!hoverRaf) hoverRaf = requestAnimationFrame(showDims); }, true);
+    document.addEventListener('pointerleave', () => { dims.hidden = dimsBox.hidden = true; hoverAt = null; });
+    setInterval(() => { if (hoverAt && !hoverRaf) hoverRaf = requestAnimationFrame(showDims); }, 150);   // cards that drift keep their badge
     let down = null;
     addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; }, true);
     addEventListener('click', e => {
@@ -1404,7 +1467,8 @@ const DATA = /*__DATA__*/null;
       if (P.popOpen()) { P.closePop(); return; }
       const txt = t.closest('[data-cv]'), img = t.closest('[data-cv-img]');
       if (txt && (!img || img.contains(txt))) { P.editText(txt.dataset.cv, slugOf(txt), txt); return; }
-      if (img) { P.editImage(img.dataset.cvImg, slugOf(img)); return; }
+      const hit = imageAt(e.clientX, e.clientY, t);
+      if (hit) { P.editImage(hit.spec, hit.slug, sizeOf(hit)); return; }
       const proj = t.closest('[data-project],[data-project-link]');
       if (proj) P.goScene('project/' + (proj.dataset.project || proj.dataset.projectLink));
     }, true);
@@ -1436,8 +1500,8 @@ const DATA = /*__DATA__*/null;
     hide(kind, key) { cvSet(kind, key, ''); },
     link: key => key[0] === '@' ? (getPath(key.slice(1)) ?? '') : state.links[key] ?? (byKey[key] && byKey[key].href) ?? null,
     setLink(key, url) { if (key[0] === '@') { setPath(key.slice(1), url); scheduleSave(); refreshCounts(); return; } if (byKey[key] && url === byKey[key].href) delete state.links[key]; else state.links[key] = url; scheduleSave(); refreshCounts(); },
-    async pickImage(kind, key) {
-      const ref = await pickImage('Replace image');
+    async pickImage(kind, key, size) {
+      const ref = await pickImage('Replace image', { size });
       if (ref === null) return null;
       imgSet(kind, key, ref === undefined ? undefined : ref);
       const ok = await saveNow();
@@ -1638,7 +1702,8 @@ const DATA = /*__DATA__*/null;
       showTools(el, [
         ['Replace image…', async () => {
           closeTools();
-          const url = await P.pickImage(kind, key);
+          const r = el.getBoundingClientRect();
+          const url = await P.pickImage(kind, key, { w: r.width, h: r.height, vw: innerWidth });
           if (url === null) return;
           el.style.display = '';
           [...el.querySelectorAll(':scope > img, :scope > video')].forEach(n => n.remove());

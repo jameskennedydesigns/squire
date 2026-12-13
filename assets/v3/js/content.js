@@ -31,6 +31,20 @@ export const WORK = PROJECTS.map(p => ({
   slug: p.slug, title: p.title, year: p.year,
   pics: [p.cover, ...p.media].filter(Boolean)
 }));
+// The Site Editor's slot for a project picture: '@pimg:cover' or '@pimg:galleryN' (the project's own field), so every
+// card, tile and piece on the canvas can be clicked to replace the picture it shows.
+export function imgSpec(slug, src) {
+  const p = PROJECTS.find(x => x.slug === slug);
+  if (!p) return '';
+  if (!src || src === p.cover) return '@pimg:cover';
+  const j = p.media.indexOf(src);
+  return j >= 0 ? '@pimg:' + p.mediaKeys[j] : '';
+}
+export const cvImg = (slug, src) => {
+  if (!EDITING) return '';
+  const s = imgSpec(slug, src);
+  return s ? ` data-cv-p="${esc(slug)}" data-cv-img="${s}"` : '';
+};
 // Dealt round-robin so neighbours come from different projects; covers first.
 export function deal(round = Infinity) {
   const out = [];

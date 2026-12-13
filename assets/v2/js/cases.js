@@ -110,7 +110,7 @@ function page(p, i) {
       <section class="cp-next cp-grid">
         <p class="cp-label cp-next-label" data-rv="scramble" data-cv="scenes.case.next">${esc(CASE.next)}</p>
         <a class="cp-next-media" href="/projects/${esc(next.slug)}/" data-project-link="${esc(next.slug)}" aria-label="${esc(CASE.next)}: ${esc(next.title)}">
-          <figure class="cp-m" data-rv="mask" data-from="right"><div class="cp-m-par"><div class="cp-m-in">${next.cover ? mediaTag(next.cover, `${next.title} — cover`) : `<span class="cp-next-blank">${esc(next.title)}</span>`}</div></div></figure>
+          <figure class="cp-m" data-rv="mask" data-from="right" data-cv-p="${esc(next.slug)}" data-cv-img="@pimg:cover"><div class="cp-m-par"><div class="cp-m-in">${next.cover ? mediaTag(next.cover, `${next.title} — cover`) : `<span class="cp-next-blank">${esc(next.title)}</span>`}</div></div></figure>
         </a>
         <p class="cp-next-name" data-rv="scramble">${esc(next.title)}</p>
       </section>

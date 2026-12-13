@@ -1,7 +1,7 @@
 // The homepage: one pinned stage told through scroll. Every scene reads the same
 // eased scroll position T (in screen heights) and draws itself for it, so the
 // story can be scrubbed both ways. Project pages open over it (assets/v2/js/cases.js).
-import { t, BRAND, clamp, EDITING } from './content.js';
+import { t, BRAND, clamp, EDITING, imgSpec } from './content.js';
 import { createHero } from './hero.js';
 import { createDeck } from './deck.js';
 import { createList } from './list.js';
@@ -115,7 +115,16 @@ if (deck) {
   const hit = e => {
     if (document.documentElement.classList.contains('locked')) return null;
     const r = deck.canvas.getBoundingClientRect();
-    return deck.pick(e.clientX - r.left, e.clientY - r.top);
+    return deck.pick(e.clientX - r.left, e.clientY - r.top)?.slug;
+  };
+  // the Site Editor's canvas: the picture under a point, so a card drawn in WebGL can be replaced like any image
+  if (CV && CV.still) window.__cvPick = (x, y) => {
+    const top = document.elementFromPoint(x, y);
+    if (projectOpen || (top && top.closest('.case-studies,.explore,.message,.nav'))) return null;   // covered: not the cards
+    const r = deck.canvas.getBoundingClientRect(), c = deck.pick(x - r.left, y - r.top);
+    if (!c) return null;
+    const spec = imgSpec(c.slug, c.src);
+    return spec ? { spec, slug: c.slug, rect: { x: c.rect.x + r.left, y: c.rect.y + r.top, w: c.rect.w, h: c.rect.h } } : null;
   };
   // the text layers let the pointer through to the cards wherever they have nothing of their own
   stage.addEventListener('click', e => {

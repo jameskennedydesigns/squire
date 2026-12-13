@@ -170,10 +170,10 @@ export const FIELDS = /*FIELDS*/[
 "scene": "Explore work",
 "section": "Title",
 "key": "scenes.explore.next",
-"label": "Next button (bottom middle)",
+"label": "Next button (bottom centre)",
 "default": "Next",
 "type": "text",
-"hint": "The gallery holds here until this is pressed (or ⌘C / Ctrl+C), then the page glides on to the message phone."
+"hint": "The gallery holds until this is pressed, or ⌘C / Ctrl+C; then the page glides on to the message phone."
 },
 {
 "scene": "Message",

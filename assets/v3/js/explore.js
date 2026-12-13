@@ -5,7 +5,7 @@
 // towards the edges into split-colour rays, the way light does through glass.
 // A fast throw draws them out along the way it goes.
 // Without WebGL (and in the Site Editor's Edit mode) the same field shows flat.
-import { t, lines, esc, thumb, mediaHTML, deal, rng, clamp, lerp, span, EDITING } from './content.js';
+import { t, lines, esc, thumb, mediaHTML, deal, rng, clamp, lerp, span, EDITING, cvImg } from './content.js';
 import { PAPER } from './theme.js';
 const smooth = v => v * v * (3 - 2 * v);
 
@@ -208,7 +208,7 @@ export function createExplore(stage, { open }) {
       place.push({ it, m: thumb(it.src, 'l'), x: gap / 2 + c * cw, y: gap / 2 + r * ch, w, h, c });
     }
     tilesEl.style.height = PH + 'px'; tilesEl.style.width = PW + 'px';
-    tilesEl.innerHTML = place.map((p, j) => `<a class="tile" href="/projects/${esc(p.it.slug)}/" data-project-link="${esc(p.it.slug)}" data-i="${j}" aria-label="${esc(p.it.title)}" style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px;width:${p.w.toFixed(1)}px;height:${p.h.toFixed(1)}px">${mediaHTML(p.m, p.it.title)}</a>`).join('');
+    tilesEl.innerHTML = place.map((p, j) => `<a class="tile" href="/projects/${esc(p.it.slug)}/" data-project-link="${esc(p.it.slug)}" data-i="${j}"${cvImg(p.it.slug, p.it.src)} aria-label="${esc(p.it.title)}" style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px;width:${p.w.toFixed(1)}px;height:${p.h.toFixed(1)}px">${mediaHTML(p.m, p.it.title)}</a>`).join('');
     tiles.length = 0; place.forEach(p => tiles.push(p));
     if (gl) tilesEl.querySelectorAll('video').forEach(v => v.pause());
     paintSoon();

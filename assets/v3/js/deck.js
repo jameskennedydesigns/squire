@@ -82,11 +82,13 @@ export function createDeck(stageEl, { open, still = false }) {
   view.classList.add('gl');
 
   // ---- pictures ----
+  const srcOf = new WeakMap();      // which file each picture came from (the Site Editor replaces it by its slot)
   const picOf = (src, size = 's', moving = false) => {
     const m = thumb(src, size);
     if (!m) return { pic: null, aspect: .75 };
     const vid = moving && isVideo(src) ? (clipOf(src) || src) : '';
     const pic = vid ? S.picture(vid, true, m.video ? '' : m.url) : S.picture(m.url, m.video);
+    if (pic && typeof pic === 'object') srcOf.set(pic, src);
     return { pic, aspect: m.w && m.h ? m.w / m.h : .75 };
   };
   let pool = [...COVERS, ...deal().filter(x => !COVERS.some(c => c.src === x.src))];
@@ -539,7 +541,7 @@ export function createDeck(stageEl, { open, still = false }) {
     const appearIn = still ? 1 : 1 - (1 - clamp(loadT / 1.1)) ** 3;
     // the hero runs in time until you scroll, then holds still
     const pace = 1 - sm(HERO.freeze[0], HERO.freeze[1], p);
-    if (still && hero.time < 14) { while (hero.time < 14) { heroStep(.1, 1); } }
+    if (still) { while (hero.time < 14) heroStep(.1, 1); }      // the Site Editor's Edit mode: one held frame, to click
     else if (pace > 0) { heroStep(Math.min(dt, .1), pace); for (let k = dt; k > 1e-9; k -= 1 / 120) push(Math.min(1 / 120, k)); }
     const fx = { ringPx: { R, a: A }, ring: { R: R / I, a: A / I, z: ringTop }, centre: [W / 2, H / 2], appear: 0, prism: 0, edges: 0, wake: [], nose: [ptr.x, ptr.y] };
     const g = sm(HERO.freeze[1], HERO.carousel[0] + .1, p), s = sm(HERO.land[0], HERO.land[1], p);
@@ -785,8 +787,8 @@ export function createDeck(stageEl, { open, still = false }) {
     }
   }
 
-  // ---- the pointer ----
-  addEventListener('pointermove', e => {
+  // ---- the pointer (not in the Site Editor's Edit mode, where the cards hold still to be clicked) ----
+  if (!(window.CV && window.CV.still)) addEventListener('pointermove', e => {
     const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, now = performance.now();
     const dt = Math.max(1, now - ptr.last) / 1000;
     if (ptr.active) { ptr.vx = lerp(ptr.vx, (x - ptr.x) / dt, .5); ptr.vy = lerp(ptr.vy, (y - ptr.y) / dt, .5); }
@@ -796,7 +798,7 @@ export function createDeck(stageEl, { open, still = false }) {
   }, { passive: true });
   document.addEventListener('pointerleave', () => { ptr.active = false; });
 
-  // ---- what is under a point: the nearest card's project ----
+  // ---- what is under a point: the nearest card (its project, the file it shows and where it is on screen) ----
   function pick(x, y) {
     const { cards, cam } = last;
     for (let i = cards.length - 1; i >= 0; i--) {
@@ -809,7 +811,11 @@ export function createDeck(stageEl, { open, still = false }) {
         const [ax, ay] = pts[k], [bx, by] = pts[(k + 1) % 4], cr = (bx - ax) * (y - ay) - (by - ay) * (x - ax);
         if (cr !== 0) { if (sign === 0) sign = Math.sign(cr); else if (Math.sign(cr) !== sign) { inside = false; break; } }
       }
-      if (inside) return c.slug;
+      if (inside) {
+        const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+        const left = Math.min(...xs), top = Math.min(...ys);
+        return { slug: c.slug, src: (c.pic && srcOf.get(c.pic)) || '', rect: { x: left, y: top, w: Math.max(...xs) - left, h: Math.max(...ys) - top } };
+      }
     }
     return null;
   }
