@@ -126,7 +126,7 @@ export function createDeck(stageEl, { open, still = false }) {
         }
         g.globalAlpha = .55; g.font = `500 22px ${font}`;
         g.fillText(w.year || '', 40, 64);
-        g.fillText(String(j + 1).padStart(2, '0') + ' / ' + String(n).padStart(2, '0'), 512 - 40 - g.measureText('00 / 00').width, 64);
+        if (n > 1) g.fillText(String(j + 1).padStart(2, '0') + ' / ' + String(n).padStart(2, '0'), 512 - 40 - g.measureText('00 / 00').width, 64);
         g.globalAlpha = 1;
         card.pic.paint();
       };
@@ -700,6 +700,9 @@ export function createDeck(stageEl, { open, still = false }) {
   // it as it goes in; each lies over the ones dealt before it and under the deck, and the window takes over from the
   // cards the moment the last is down.
   const tilePics = new Map();
+  // a project with no picture yet: its name on black, as the gallery's piece for it shows it
+  const namePics = new Map();
+  const nameFor = slug => { let p = namePics.get(slug); if (!p) { const w = WORK.find(x => x.slug === slug) || { slug, title: '' }; p = titleCards(w, 1)[0]; namePics.set(slug, p); } return p; };
   const picFor = src => { let p = tilePics.get(src); if (!p) { p = picOf(src, 'l'); tilePics.set(src, p); } return p; };
   const MAX_STACK = 24, DEAL_AT = -.25, DEAL_TAKES = .4, DEAL_SPAN = .9;
   const stackOf = T => {
@@ -707,7 +710,7 @@ export function createDeck(stageEl, { open, still = false }) {
     if (!places || !places.tiles.length) return null;
     const tiles = places.tiles.slice(0, MAX_STACK).map(t => ({ ...t }));
     tiles.forEach((t, k) => { t.start = tiles.length > 1 ? DEAL_SPAN * k / (tiles.length - 1) : 0; });
-    return { places, tiles, items: tiles.map(t => ({ src: t.src, slug: t.slug, ...picFor(t.src) })) };
+    return { places, tiles, items: tiles.map(t => ({ src: t.src, slug: t.slug, ...(t.src ? picFor(t.src) : nameFor(t.slug)) })) };
   };
   let stackN = 0;
   const dealStart = B => B.end + DEAL_AT;

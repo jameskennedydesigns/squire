@@ -5,7 +5,7 @@
 // towards the edges into split-colour rays, the way light does through glass.
 // A fast throw draws them out along the way it goes.
 // Without WebGL (and in the Site Editor's Edit mode) the same field shows flat.
-import { t, lines, esc, thumb, mediaHTML, deal, rng, clamp, lerp, span, EDITING, cvImg } from './content.js';
+import { t, lines, esc, thumb, mediaHTML, WORK, rng, clamp, lerp, span, EDITING, cvImg } from './content.js';
 import { PAPER } from './theme.js';
 const smooth = v => v * v * (3 - 2 * v);
 
@@ -184,8 +184,9 @@ export function createExplore(stage, { open }) {
   const r0 = rng(99);
   const order = letters.map((el, i) => ({ el, at: i / letters.length * .55 + r0() * .45, on: false }));
 
-  // ---- the field: every project picture in columns, one block that repeats every way ----
-  const items = deal();
+  // ---- the field: one piece per project (its cover, else its first picture, else its name on black), one block that
+  // repeats every way ----
+  const items = WORK.map(w => ({ src: w.pics[0] || '', slug: w.slug, title: w.title, year: w.year }));
   const tiles = [];
   let PW = 1, PH = 1, vw = 0, vh = 0, Z = 1;
   // the panel beside the numbers holds three rows of pieces, whole, edge to edge: the brands stack is dealt into
@@ -199,18 +200,23 @@ export function createExplore(stage, { open }) {
     const cw0 = P.w / cols0, ch0 = P.h / ROWS;
     Z = Math.max(1, Math.min(vh / (1.5 * ch0), vw / (1.6 * cw0)));
     const cw = cw0 * Z, ch = ch0 * Z, gap = (small ? 6 : 10) * Z, w = cw - gap, h = ch - gap;
-    const n = Math.max(1, items.length);
-    // wide and tall enough that the block never shows twice across the screen
-    const cols = Math.max(cols0 + 1, Math.ceil(vw * 1.25 / cw));
-    const perCol = Math.max(ROWS + 1, Math.ceil(n / cols), Math.ceil(vh * 1.25 / ch));
+    // Rows of every project once each. Each row sits half a piece over from the one above and runs ceil(n / 2) places
+    // on, so a project's piece in the next row is half the block away, and two rows down it is straight below: both
+    // further than the screen, so the same project never shows twice at once (at most a sliver at opposite edges).
+    const n = Math.max(1, items.length), shift = Math.ceil(n / 2);
+    const cols = n * Math.max(1, Math.ceil(Math.max(cols0 + 1, vw * 1.25 / cw) / n));
+    const perCol = 2 * Math.ceil(Math.max(ROWS + 1, Math.ceil(vh * 1.25 / ch)) / 2);
     PW = cols * cw; PH = perCol * ch;
     const place = [];
-    for (let i = 0; i < cols * perCol; i++) {
-      const c = i % cols, r = Math.floor(i / cols), it = items[(i * 7 + r * 3) % n] || { src: '', slug: '', title: '' };
-      place.push({ it, m: thumb(it.src, 'l'), x: gap / 2 + c * cw, y: gap / 2 + r * ch, w, h, c });
+    for (let r = 0; r < perCol; r++) for (let c = 0; c < cols; c++) {
+      const odd = r % 2, it = items[(c + odd * shift) % n] || { src: '', slug: '', title: '' };
+      const x = gap / 2 + (c + odd * .5) * cw, y = gap / 2 + r * ch;
+      place.push({ it, m: thumb(it.src, 'l'), x, y, w, h, c });
+      // the last piece of a shifted row runs past the block's edge: it shows again at the start of the row
+      if (x + w > PW) place.push({ it, m: thumb(it.src, 'l'), x: x - PW, y, w, h, c, ghost: true });
     }
     tilesEl.style.height = PH + 'px'; tilesEl.style.width = PW + 'px';
-    tilesEl.innerHTML = place.map((p, j) => `<a class="tile" href="/projects/${esc(p.it.slug)}/" data-project-link="${esc(p.it.slug)}" data-i="${j}"${cvImg(p.it.slug, p.it.src)} aria-label="${esc(p.it.title)}" style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px;width:${p.w.toFixed(1)}px;height:${p.h.toFixed(1)}px">${mediaHTML(p.m, p.it.title)}</a>`).join('');
+    tilesEl.innerHTML = place.map((p, j) => `<a class="tile" href="/projects/${esc(p.it.slug)}/" data-project-link="${esc(p.it.slug)}" data-i="${j}"${cvImg(p.it.slug, p.it.src)}${p.ghost ? ' tabindex="-1" aria-hidden="true"' : ''} aria-label="${esc(p.it.title)}" style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px;width:${p.w.toFixed(1)}px;height:${p.h.toFixed(1)}px">${p.m ? mediaHTML(p.m, p.it.title) : `<span class="tile-name"><small>${esc(p.it.year || '')}</small>${esc(p.it.title)}</span>`}</a>`).join('');
     tiles.length = 0; place.forEach(p => tiles.push(p));
     if (gl) tilesEl.querySelectorAll('video').forEach(v => v.pause());
     paintSoon();
@@ -258,7 +264,7 @@ export function createExplore(stage, { open }) {
     tilesEl.querySelectorAll('.tile').forEach((a, j) => {
       const p = tiles[j], m = a.querySelector('img,video');
       g.fillStyle = '#1a1a1c'; g.fillRect(p.x * sx, p.y * sy, p.w * sx, p.h * sy);
-      if (!m) return;
+      if (!m) { nameCard(g, p.it, p.x * sx, p.y * sy, p.w * sx, p.h * sy); return; }
       const ready = m.tagName === 'IMG' ? m.complete && m.naturalWidth : m.readyState >= 2;
       if (!ready) { m.addEventListener(m.tagName === 'IMG' ? 'load' : 'loadeddata', paintSoon, { once: true }); return; }
       const iw = m.naturalWidth || m.videoWidth, ih = m.naturalHeight || m.videoHeight;
@@ -274,6 +280,18 @@ export function createExplore(stage, { open }) {
     if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
     painted = true;
   }
+
+  // a piece with no picture yet: the project's name on black, as the cards dealt into the window show it (deck.js)
+  function nameCard(g, it, X, Y, w, h) {
+    const font = getComputedStyle(document.body).fontFamily || 'sans-serif', pad = w * .078;
+    g.fillStyle = '#111113'; g.fillRect(X, Y, w, h);
+    g.fillStyle = '#f5f5f7'; g.textBaseline = 'alphabetic';
+    let size = w * .234; g.font = `500 ${size}px ${font}`;
+    while (g.measureText(it.title).width > w - pad * 2 && size > 8) { size -= 2; g.font = `500 ${size}px ${font}`; }
+    g.fillText(it.title, X + pad, Y + h - pad * 1.4);
+    if (it.year) { g.globalAlpha = .55; g.font = `500 ${w * .043}px ${font}`; g.fillText(it.year, X + pad, Y + pad * 1.6); g.globalAlpha = 1; }
+  }
+  document.fonts?.ready.then(() => paintSoon());
 
   let dpr = 1;
   function layout() {
@@ -443,11 +461,11 @@ export function createExplore(stage, { open }) {
   }
   function centreOn(slug, P, drift) {
     const F = anchor(P, drift);
-    let i = tiles[lastPiece] && tiles[lastPiece].it.slug === slug ? lastPiece : -1;
+    let i = tiles[lastPiece] && tiles[lastPiece].it.slug === slug && !tiles[lastPiece].ghost ? lastPiece : -1;
     if (i < 0) {   // opened from somewhere else: the piece of that project nearest the middle
       let best = Infinity;
       tiles.forEach((p, j) => {
-        if (p.it.slug !== slug) return;
+        if (p.it.slug !== slug || p.ghost) return;
         const d = wrapS(p.x + p.w / 2 - F[0], PW) ** 2 + wrapS(p.y + p.h / 2 - F[1], PH) ** 2;
         if (d < best) { best = d; i = j; }
       });
@@ -466,14 +484,14 @@ export function createExplore(stage, { open }) {
     const diag = Math.hypot(vw, vh), els = tilesEl.children;
     let centre = null;
     tiles.forEach((p, j) => {
+      if (p.ghost) return;
       for (let kx = -1; kx <= 1; kx++) for (let ky = -1; ky <= 1; ky++) {
         const l = cx + (p.x + kx * PW - fx) * z, t = cy + (p.y + ky * PH - fy) * z, w = p.w * z, h = p.h * z;
         if (l > vw || t > vh || l + w < 0 || t + h < 0) continue;
         const card = document.createElement('div');
         card.className = 'eb-card';
         card.style.cssText = `left:${l.toFixed(1)}px;top:${t.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px`;
-        const m = els[j] && els[j].querySelector('img,video');
-        if (m) { const c = m.cloneNode(true); card.append(c); if (c.tagName === 'VIDEO') { c.muted = true; c.play().catch(() => {}); } }
+        for (const m of (els[j] ? [...els[j].children] : [])) { const c = m.cloneNode(true); card.append(c); if (c.tagName === 'VIDEO') { c.muted = true; c.play().catch(() => {}); } }
         backEl.append(card);
         const dx = l + w / 2 - cx, dy = t + h / 2 - cy, d = Math.hypot(dx, dy);
         if (j === i && d < 2) {
@@ -534,7 +552,7 @@ export function createExplore(stage, { open }) {
     const x = P.x, y = P.y + (1 - rise) * vh * .95, w = P.w, h = P.h, z = 1 / Z;
     const F = anchor(P, driftAt(T, tl)), fx = wrap(F[0], PW), fy = wrap(F[1], PH);
     const out = [];
-    for (const p of tiles) for (let kx = -1; kx <= 1; kx++) for (let ky = -1; ky <= 1; ky++) {
+    for (const p of tiles) if (!p.ghost) for (let kx = -1; kx <= 1; kx++) for (let ky = -1; ky <= 1; ky++) {
       const l = (p.x + kx * PW - fx) * z + w / 2, t = (p.y + ky * PH - fy) * z + h / 2, pw = p.w * z, ph = p.h * z;
       const seen = Math.max(0, Math.min(w, l + pw) - Math.max(0, l)) * Math.max(0, Math.min(h, t + ph) - Math.max(0, t));
       if (seen < 1) continue;
