@@ -878,6 +878,9 @@ const DATA = /*__DATA__*/null;
     scheduleSave(); render();
   });
   main.addEventListener('toggle', e => { const c = e.target.dataset?.card; if (c) e.target.open ? openCards.add(c) : openCards.delete(c); }, true);
+  // a file dropped anywhere that doesn't take files must not open in place of the editor
+  addEventListener('dragover', e => { if (!e.defaultPrevented && [...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'none'; } });
+  addEventListener('drop', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
   // drag & drop images
   main.addEventListener('dragover', e => { const z = e.target.closest('[data-dropimg]'); if (z && assets) { e.preventDefault(); z.classList.add('drop'); } });
   main.addEventListener('dragleave', e => { const z = e.target.closest('[data-dropimg]'); if (z) z.classList.remove('drop'); });
@@ -934,7 +937,7 @@ const DATA = /*__DATA__*/null;
   const uploadError = e => {
     const c = e && e.code || '';
     return c === 'not_granted' ? 'Only people who can edit this page can upload.'
-      : c === 'too_large' ? 'That file is too large (20 MB max; SVG 2 MB).'
+      : c === 'too_large' ? 'That file is too large: uploads can be up to 20 MB (SVG 2 MB). Export videos smaller (shorter, or 1080p) and try again.'
       : c === 'unsupported_type' ? 'That file type isn’t supported. Use JPG, PNG, WebP, GIF, SVG, MP4, WebM or MOV.'
       : c === 'quota_or_state' ? 'Storage is full — remove unused uploads and try again.'
       : c === 'rate_limited' ? 'Too many uploads at once — wait a moment and try again.'
@@ -945,8 +948,10 @@ const DATA = /*__DATA__*/null;
     if (!assets) throw { code: 'not_granted' };
     const f = await prepareFile(file);
     let r;
-    try { r = await assets.upload(f); }
-    catch (e) { if (e && e.code === 'store_unavailable') { await new Promise(x => setTimeout(x, 1200)); r = await assets.upload(f); } else throw e; }
+    try {
+      try { r = await assets.upload(f); }
+      catch (e) { if (e && e.code === 'store_unavailable') { await new Promise(x => setTimeout(x, 1200)); r = await assets.upload(f); } else throw e; }
+    } catch (e) { report('upload-failed', { error: errInfo(e), type: f.type, size: f.size, original: file.size }); throw e; }
     assetTypes[r.id] = r.contentType;
     return 'asset:' + r.id;
   }
@@ -1361,6 +1366,11 @@ const DATA = /*__DATA__*/null;
     const where = m ? ` · ${(proj && proj.title) || slug} · ${m[1] === 'cover' ? 'cover' : m[1].replace(/^gallery(\d+)$/, 'gallery image $1').replace(/^image(\d)$/, 'extra image $1')}` : '';
     const ref = await pickImage((m && !size?.filled ? 'Add an image or video' : 'Replace this image or video') + where, { ...(m ? {} : { scene: /^scenes\./.test(spec), hasDefault: !!(byKey[spec] || {}).default }), size });
     if (ref === null) return;
+    await applyImage(spec, slug, ref, order);
+  }
+  // put a chosen or uploaded picture in its slot, save, and redraw the canvas
+  async function applyImage(spec, slug, ref, order) {
+    const m = spec.match(/^@pimg:(.+)$/);
     if (m) {
       const i = Math.max(0, state.site.projects.findIndex(p => p.slug === slug));
       setPath(m[1] === 'cover' ? `projects.${i}.image` : `projects.${i}.case.${m[1]}`, ref || '');
@@ -1374,6 +1384,20 @@ const DATA = /*__DATA__*/null;
     const ok = await saveNow();
     toast(ok ? 'Saved. Uploads go live when you ask Claude to apply your editor changes.' : 'The image didn’t save. Edit anything to retry.');
     refreshCounts(); cvLoad(true);
+  }
+  // a file dragged from the computer straight onto a picture on the canvas replaces it
+  async function dropImage(spec, slug, file, order) {
+    closePop(false);
+    if (!assets) { toast('Uploading needs edit access to this page.'); return; }
+    if (spec.includes(',')) { toast('This spot holds several photos — click it to choose which one to replace.', 5000); return; }
+    if (!/^(image|video)\//.test(file.type)) { toast('That isn’t an image or video. Use JPG, PNG, WebP, GIF, MP4, WebM or MOV.', 5000); return; }
+    const mb = file.size / 1048576;
+    setStatus('saving', 'Uploading');
+    toast('Uploading ' + file.name + (mb >= 1 ? ' (' + mb.toFixed(mb < 10 ? 1 : 0) + ' MB)' : '') + '…', 60000);
+    let ref;
+    try { ref = await uploadFile(file); }
+    catch (e) { setStatus('error', 'Upload failed'); toast(uploadError(e), 9000); return; }
+    await applyImage(spec, slug, ref, order);
   }
 
   // A set of images behind one spot on the canvas (the entry photos): pick a slot, replace it, come back.
@@ -1420,12 +1444,15 @@ const DATA = /*__DATA__*/null;
       };
       setTimeout(put, 150);
     }
-    if (!O.still) return;
+    // a file dropped on the page must never open in place of it
+    const isFiles = e => [...((e.dataTransfer && e.dataTransfer.types) || [])].includes('Files');
+    if (!O.still) { addEventListener('dragover', e => { if (isFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'none'; } }); addEventListener('drop', e => { if (isFiles(e)) e.preventDefault(); }); return; }
     const st = document.createElement('style');
     st.textContent = `[data-cv]{cursor:text!important}
       [data-cv]:hover,[data-cv].cv-active{outline:2px solid #2f6fed!important;outline-offset:3px}
       [data-cv-img]{cursor:pointer!important}
       [data-cv-img]:hover:not(:has([data-cv]:hover)){outline:3px dashed #2f6fed!important;outline-offset:-3px}
+      [data-cv-img].cv-drop{outline:4px solid #2f6fed!important;outline-offset:-4px;filter:brightness(.8)}
       [data-cv],[data-cv-img]{pointer-events:auto!important}
       a[data-project],a[data-project-link]{cursor:pointer!important}
       .spotlight,.entry-spotlight,.button-pixels{display:none!important}
@@ -1442,11 +1469,28 @@ const DATA = /*__DATA__*/null;
     // the picture under a point: a marked element, or a card drawn in WebGL (the site answers __cvPick)
     const imageAt = (x, y, t) => {
       const el = (t && t.closest('[data-cv-img]')) || document.elementsFromPoint(x, y).find(n => n.dataset && n.dataset.cvImg);
-      if (el) { const r = el.getBoundingClientRect(); return { spec: el.dataset.cvImg, slug: slugOf(el), rect: { x: r.left, y: r.top, w: r.width, h: r.height }, filled: !!el.querySelector('img,video'), order: orderOf(el) }; }
+      if (el) { const r = el.getBoundingClientRect(); return { el, spec: el.dataset.cvImg, slug: slugOf(el), rect: { x: r.left, y: r.top, w: r.width, h: r.height }, filled: !!el.querySelector('img,video'), order: orderOf(el) }; }
       const g = window.__cvPick && window.__cvPick(x, y);
       return g ? { ...g, filled: true } : null;
     };
     const sizeOf = hit => ({ w: hit.rect.w, h: hit.rect.h, vw: innerWidth, filled: hit.filled });
+    // drag a file from the computer onto a picture to replace it
+    let dropEl = null;
+    const dropMark = el => { if (dropEl === el) return; if (dropEl) dropEl.classList.remove('cv-drop'); dropEl = el; if (el) el.classList.add('cv-drop'); };
+    addEventListener('dragover', e => {
+      if (!isFiles(e)) return;
+      e.preventDefault();
+      const hit = imageAt(e.clientX, e.clientY, e.target);
+      e.dataTransfer.dropEffect = hit ? 'copy' : 'none';
+      dropMark(hit && hit.el || null);
+    }, true);
+    addEventListener('dragleave', e => { if (!e.relatedTarget || e.relatedTarget === document.documentElement) dropMark(null); }, true);
+    addEventListener('drop', e => {
+      if (!isFiles(e)) return;
+      e.preventDefault(); e.stopPropagation(); dropMark(null);
+      const f = e.dataTransfer.files[0], hit = imageAt(e.clientX, e.clientY, e.target);
+      if (f && hit) P.dropImage(hit.spec, hit.slug, f, hit.order);
+    }, true);
     // every picture block shows its size while the pointer is over it
     const dims = document.createElement('div'), dimsBox = document.createElement('div');
     dims.className = 'cv-dims'; dimsBox.className = 'cv-dims-box'; dims.hidden = dimsBox.hidden = true;
@@ -1495,7 +1539,7 @@ const DATA = /*__DATA__*/null;
   }
 
   window.CANVAS = {
-    goScene, editText, editImage,
+    goScene, editText, editImage, dropImage,
     closePop: () => closePop(true),
     closeModal: () => { document.getElementById('modal-root').innerHTML = ''; },
     popOpen: () => !!pop,
