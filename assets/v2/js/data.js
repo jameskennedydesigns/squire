@@ -66,12 +66,13 @@ const split = value => String(value || '').split(',').map(s => s.trim()).filter(
 
 export const PROJECTS = (S.projects || []).slice(0, 7).map((p, index) => {
   const c = p.case || {};
-  const media = [], mediaKeys = [];
   const count = Math.max(8, +c.galleryCount || 0);
-  for (let i = 1; i <= count; i++) if (c['gallery' + i]) { media.push(c['gallery' + i]); mediaKeys.push('gallery' + i); }
-  ['image3', 'image4', 'image5'].forEach(k => { if (c[k]) { media.push(c[k]); mediaKeys.push(k); } });
+  const slots = [...Array.from({ length: count }, (_, i) => 'gallery' + (i + 1)), 'image3', 'image4', 'image5'];
+  // pictures sit in the order they were placed on the Site Editor's canvas (case.order), then any others in slot order
+  const keys = [...new Set([...split(c.order).filter(k => slots.includes(k)), ...slots])];
+  const mediaKeys = keys.filter(k => c[k]), media = mediaKeys.map(k => c[k]);
   // the image slots still free, in order (shown as placeholders while editing)
-  const freeKeys = [...Array.from({ length: 8 }, (_, i) => 'gallery' + (i + 1)), 'image3', 'image4', 'image5'].filter(k => !c[k]);
+  const freeKeys = keys.filter(k => !c[k]);
   return {
     index, slug: p.slug, title: p.title || 'Project', year: p.year || '',
     services: split(p.services), summary: p.summary || '',

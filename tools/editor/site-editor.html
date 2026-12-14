@@ -1116,7 +1116,9 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
   function pickImage(title, opts = {}) {
     return new Promise(resolve => {
       const root = document.getElementById('modal-root');
-      const done = v => { root.innerHTML = ''; resolve(v); };
+      // settles once: an upload that finishes after the picker was closed must not close a later dialog or lose its pick
+      let settled = false, uploading = false, modal = null;
+      const done = v => { if (settled) return; settled = true; if (modal && root.contains(modal)) root.innerHTML = ''; resolve(v); };
       root.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="pk"><div class="box">
         <h2 id="pk">${esc(title)}</h2>
         ${sizePanel(opts.size)}
@@ -1127,12 +1129,17 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
           ? `${opts.hasDefault ? '<button class="btn ghost small" type="button" id="pk-ph">Back to default</button>' : ''}<button class="btn ghost small" type="button" id="pk-none">Remove from the site</button>`
           : '<button class="btn ghost small" type="button" id="pk-ph">Back to gray placeholder</button>'}<button class="btn ghost small" type="button" id="pk-cancel">Cancel</button></div>
       </div></div>`;
+      modal = root.querySelector('.modal');
       const up = async f => {
-        if (!f) return;
-        const z = document.getElementById('pk-drop'); if (z) z.innerHTML = '<span class="hint">Uploading ' + esc(f.name) + '…</span>';
-        try { done(await uploadFile(f)); } catch (e) { toast(uploadError(e)); done(null); }
+        if (!f || uploading || settled) return;
+        uploading = true;
+        const mb = f.size / 1048576, z = document.getElementById('pk-drop');
+        if (z) z.innerHTML = '<span class="hint">Uploading ' + esc(f.name) + (mb >= 1 ? ' (' + mb.toFixed(mb < 10 ? 1 : 0) + ' MB)' : '') + '… keep this open — it saves when the upload finishes.</span>';
+        modal.querySelectorAll('#pk-grid button, #pk-use, #pk-ph, #pk-none').forEach(b => { b.disabled = true; });
+        try { const ref = await uploadFile(f); if (settled) toast('That upload finished after the picker was closed, so it wasn’t used. It’s in your uploads to pick next time.', 7000); done(ref); }
+        catch (e) { toast(uploadError(e)); done(null); }
       };
-      root.querySelector('.modal').onclick = e => { if (e.target.classList.contains('modal')) done(null); };
+      modal.onclick = e => { if (e.target === modal && !uploading) done(null); };
       document.getElementById('pk-cancel').onclick = () => done(null);
       const ph = document.getElementById('pk-ph'); if (ph) ph.onclick = () => done(undefined);
       const none = document.getElementById('pk-none'); if (none) none.onclick = () => done(opts.hasDefault ? 'none' : undefined);
@@ -1150,7 +1157,7 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
         const list = (r.assets || []).filter(a => /^(image|video)\//.test(a.contentType)).reverse();
         list.forEach(a => { assetTypes[a.id] = a.contentType; });
         grid.innerHTML = list.length ? list.map(a => `<button type="button" data-aid="${esc(a.id)}" aria-label="Uploaded ${esc(a.contentType)}">${/^video/.test(a.contentType) ? `<video src="${esc(a.url)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(a.url)}" alt="" loading="lazy">`}</button>`).join('') : '<span class="hint">Nothing uploaded yet.</span>';
-        grid.onclick = e => { const b = e.target.closest('[data-aid]'); if (b) done('asset:' + b.dataset.aid); };
+        grid.onclick = e => { const b = e.target.closest('[data-aid]'); if (b && !uploading) done('asset:' + b.dataset.aid); };
       }).catch(() => { grid.innerHTML = '<span class="hint">Couldn’t list uploads.</span>'; });
     });
   }
@@ -1345,7 +1352,7 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
     pop.remove(); pop = null;
     if (reload && dirty) cvLoad(true);
   }
-  async function editImage(spec, slug, size) {
+  async function editImage(spec, slug, size, order) {
     closePop(true);
     if (spec.includes(',')) return editImageSet(spec.split(','), size);
     const m = spec.match(/^@pimg:(.+)$/);
@@ -1360,6 +1367,8 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
       // a gallery image past the form's block count: raise the count (4, 6 or 8) so the form lists it too
       const g = /^gallery(\d+)$/.exec(m[1]), c = (state.site.projects[i] || {}).case;
       if (g && ref && c) { const need = [4, 6, 8].find(n => n >= +g[1]) || 8; if ((+c.galleryCount || 4) < need) c.galleryCount = String(need); }
+      // keep the picture where it was put on the page (without this it moved to its slot's place in the list)
+      if (ref && c && Array.isArray(order) && order.includes(m[1])) c.order = order.join(',');
     } else if (ref === undefined) delete state.images[spec];
     else state.images[spec] = ref;
     const ok = await saveNow();
@@ -1428,10 +1437,12 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
       .cp-lay button[aria-pressed=true]{background:#2f6fed;color:#fff}`;
     document.head.append(st);
     const slugOf = el => { const h = el.closest('[data-cv-p]'); return h ? h.dataset.cvP : null; };
+    // a project page's picture slots as they're laid out on screen, so a filled slot stays where it was placed
+    const orderOf = el => { const a = el.closest('[data-case]'); return a && el.closest('.cp-media') ? [...a.querySelectorAll('.cp-media [data-cv-img^="@pimg:"]')].map(f => f.dataset.cvImg.slice(6)) : null; };
     // the picture under a point: a marked element, or a card drawn in WebGL (the site answers __cvPick)
     const imageAt = (x, y, t) => {
       const el = (t && t.closest('[data-cv-img]')) || document.elementsFromPoint(x, y).find(n => n.dataset && n.dataset.cvImg);
-      if (el) { const r = el.getBoundingClientRect(); return { spec: el.dataset.cvImg, slug: slugOf(el), rect: { x: r.left, y: r.top, w: r.width, h: r.height }, filled: !!el.querySelector('img,video') }; }
+      if (el) { const r = el.getBoundingClientRect(); return { spec: el.dataset.cvImg, slug: slugOf(el), rect: { x: r.left, y: r.top, w: r.width, h: r.height }, filled: !!el.querySelector('img,video'), order: orderOf(el) }; }
       const g = window.__cvPick && window.__cvPick(x, y);
       return g ? { ...g, filled: true } : null;
     };
@@ -1475,7 +1486,7 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
       const txt = t.closest('[data-cv]'), img = t.closest('[data-cv-img]');
       if (txt && (!img || img.contains(txt))) { P.editText(txt.dataset.cv, slugOf(txt), txt); return; }
       const hit = imageAt(e.clientX, e.clientY, t);
-      if (hit) { P.editImage(hit.spec, hit.slug, sizeOf(hit)); return; }
+      if (hit) { P.editImage(hit.spec, hit.slug, sizeOf(hit), hit.order); return; }
       const proj = t.closest('[data-project],[data-project-link]');
       if (proj) P.goScene('project/' + (proj.dataset.project || proj.dataset.projectLink));
     }, true);
