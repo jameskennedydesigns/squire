@@ -1526,7 +1526,11 @@ const DATA = /*__DATA__*/null;
       if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;   // that was a drag
       if (P.popOpen()) { P.closePop(); return; }
       const lay = t.closest('[data-cv-layout]');
-      if (lay) { P.setLayout(slugOf(lay), +lay.dataset.row, lay.dataset.cvLayout); return; }
+      if (lay) {
+        // the page's rows as they stand (each row's slots, left to right), so pictures keep their rows
+        const a = lay.closest('[data-case]'), rows = a ? [...a.querySelectorAll('.cp-media[data-row]')].map(r => ({ n: +r.dataset.row, keys: [...r.querySelectorAll('[data-cv-img^="@pimg:"]')].map(f => f.dataset.cvImg.slice(6)) })) : [];
+        P.setLayout(slugOf(lay), +lay.dataset.row, lay.dataset.cvLayout, rows); return;
+      }
       const txt = t.closest('[data-cv]'), img = t.closest('[data-cv-img]');
       if (txt && (!img || img.contains(txt))) { P.editText(txt.dataset.cv, slugOf(txt), txt); return; }
       const hit = imageAt(e.clientX, e.clientY, t);
@@ -1572,13 +1576,31 @@ const DATA = /*__DATA__*/null;
     },
     hideImage(kind, key) { imgSet(kind, key, ''); scheduleSave(); refreshCounts(); },
     // a project page's row of pictures: one full-width 16:9, two or three side by side, or three staggered
-    setLayout(slug, row, mode) {
-      const MODES = ['full', 'pair', 'trio', 'stagger'];
-      const i = state.site.projects.findIndex(p => p.slug === slug); if (i < 0 || !MODES.includes(mode)) return;
-      const list = String((state.site.projects[i].case || {}).layout || '').split(',').map(x => x.trim());
-      for (let n = 0; n <= row; n++) if (!MODES.includes(list[n])) list[n] = n % 2 ? 'pair' : 'full';   // the rows before keep how they look
+    setLayout(slug, row, mode, rows = []) {
+      const MODES = { full: 1, pair: 2, trio: 3, stagger: 3 };
+      const i = state.site.projects.findIndex(p => p.slug === slug); if (i < 0 || !MODES[mode]) return;
+      const c = state.site.projects[i].case || (state.site.projects[i].case = {});
+      const list = String(c.layout || '').split(',').map(x => x.trim());
+      for (let n = 0; n <= row; n++) if (!MODES[list[n]]) list[n] = n % 2 ? 'pair' : 'full';   // the rows before keep how they look
       list[row] = mode;
       setPath(`projects.${i}.case.layout`, list.join(','));
+      // resize this row only, so every other row keeps its pictures: a bigger row takes free slots, a smaller one
+      // keeps its pictures first and sends any that no longer fit to the end of the page
+      const r = rows.findIndex(x => x.n === row), keys = rows.map(x => x.keys.slice());
+      if (r >= 0) {
+        const want = MODES[mode], cur = keys[r], has = k => !!c[k];
+        let moved = [];
+        if (cur.length > want) {
+          const keep = [...cur.filter(has), ...cur.filter(k => !has(k))].slice(0, want);
+          moved = cur.filter(k => !keep.includes(k) && has(k));
+          keys[r] = cur.filter(k => keep.includes(k));
+        } else if (cur.length < want) {
+          const taken = new Set(keys.flat());
+          for (let g = 1; keys[r].length < want && g < 500; g++) { const k = 'gallery' + g; if (!taken.has(k) && !has(k)) keys[r].push(k); }
+        }
+        setPath(`projects.${i}.case.order`, [...keys.flat(), ...moved].join(','));
+        if (moved.length) toast(`${moved.length === 1 ? 'A picture' : moved.length + ' pictures'} didn’t fit this row and moved to the end of the page.`, 5000);
+      }
       scheduleSave(); refreshCounts(); cvLoad(true);
     },
     setGallery(n) { setPath(`projects.${projIndex()}.case.galleryCount`, String(n)); scheduleSave(); refreshCounts(); render(); cvLoad(); },

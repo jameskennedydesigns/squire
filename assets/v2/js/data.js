@@ -66,13 +66,18 @@ const split = value => String(value || '').split(',').map(s => s.trim()).filter(
 
 export const PROJECTS = (S.projects || []).slice(0, 7).map((p, index) => {
   const c = p.case || {};
-  const count = Math.max(8, +c.galleryCount || 0);
+  // a slot is a gallery picture (as many as the page needs) or one of the older extra images
+  const isSlot = k => /^gallery\d+$|^image[345]$/.test(k);
+  const placed = split(c.order).filter(isSlot);
+  const count = Math.max(30, +c.galleryCount || 0, ...placed.map(k => +k.replace(/\D/g, '') || 0));
   const slots = [...Array.from({ length: count }, (_, i) => 'gallery' + (i + 1)), 'image3', 'image4', 'image5'];
-  // pictures sit in the order they were placed on the Site Editor's canvas (case.order), then any others in slot order
-  const keys = [...new Set([...split(c.order).filter(k => slots.includes(k)), ...slots])];
-  const mediaKeys = keys.filter(k => c[k]), media = mediaKeys.map(k => c[k]);
-  // the image slots still free, in order (shown as placeholders while editing)
-  const freeKeys = keys.filter(k => !c[k]);
+  // the order pictures sit in, rows read left to right: as placed on the Site Editor's canvas (case.order, which keeps
+  // empty slots too, so a picture stays in the row it was put in); without it, the pictures first, then the free slots
+  const filled = slots.filter(k => c[k]);
+  const seq = placed.length ? [...new Set([...placed, ...slots])] : [...filled, ...slots.filter(k => !c[k])];
+  const mediaKeys = seq.filter(k => c[k]), media = mediaKeys.map(k => c[k]);
+  const freeKeys = seq.filter(k => !c[k]);
+  const src = Object.fromEntries(mediaKeys.map(k => [k, c[k]]));
   return {
     index, slug: p.slug, title: p.title || 'Project', year: p.year || '',
     services: split(p.services), summary: p.summary || '',
@@ -82,7 +87,7 @@ export const PROJECTS = (S.projects || []).slice(0, 7).map((p, index) => {
     resultsIntro: c.resultsIntro || '', credits: c.credits || '', more: c.more || '', refs: c.refs || '',
     liveUrl: c.liveUrl || '', sourceUrl: c.sourceUrl || '',
     stats: [1, 2, 3, 4].map(i => ({ n: i, value: c[`stat${i}Value`], label: c[`stat${i}Label`] })).filter(s => s.value),
-    media, mediaKeys, freeKeys,
+    media, mediaKeys, freeKeys, seq, src,
     layout: split(c.layout)          // how each row of pictures is set: full, pair, trio or stagger
   };
 });

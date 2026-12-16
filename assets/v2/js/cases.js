@@ -55,8 +55,6 @@ const rowSwitch = (n, mode) => EDITING ? `<div class="cp-lay" role="group" aria-
 
 function page(p, i) {
   const alt = n => `${p.title} — ${n}`;
-  const pics = p.media.map((src, j) => ({ src, key: p.mediaKeys[j] }));
-  if (EDITING && p.freeKeys.length) pics.push({ src: '', key: p.freeKeys[0] });   // room for one more
   const stats = p.stats.length ? `<div class="cp-stats" data-rv="items">${p.stats.map(s => `<div class="cp-stat" data-cv="@case:stat${s.n}Value,@case:stat${s.n}Label"><strong>${esc(s.value)}</strong><span>${esc(s.label)}</span></div>`).join('')}</div>` : '';
   const texts = [
     textModule(CASE.challenge, 'scenes.case.challenge', p.challenge, '@case:challenge'),
@@ -65,24 +63,20 @@ function page(p, i) {
     textModule(p.resultsIntro || CASE.outcome, p.resultsIntro ? '@case:resultsIntro' : 'scenes.case.outcome', p.outcome, '@case:outcome', stats),
     ...sections(p.more).map(s => textModule(s.head, '', s.body, '@case:more')),
   ].filter(Boolean);
-  const rows = [], used = new Set();
-  let n = 0;
-  while (pics.length || texts.length) {
-    if (pics.length) {
-      const mode = rowMode(p.layout, n);
-      const row = pics.splice(0, ROW_MODES[mode]);
-      // while editing, a row short of pictures shows its empty slots so it can be filled
-      if (EDITING) while (row.length < ROW_MODES[mode]) {
-        const key = p.freeKeys.find(k => !used.has(k) && !row.some(x => x.key === k) && !pics.some(x => x.key === k));
-        if (!key) break;
-        row.push({ src: '', key });
-      }
-      row.forEach(x => used.add(x.key));
+  // A row of pictures under every section. Rows take their slots in turn from the page's order, so a picture stays
+  // in the row it was put in; the live site shows the pictures only and leaves out rows with none.
+  const rows = [], seq = p.seq.slice();
+  const left = () => seq.some(k => p.src[k]);
+  for (let n = 0, t = 0; seq.length || t < texts.length; n++) {
+    // after the last section: one more row while editing (to fill), then rows only for pictures still to come
+    if (t >= texts.length && !left() && !(EDITING && n === texts.length)) break;
+    const mode = rowMode(p.layout, n);
+    const row = seq.splice(0, ROW_MODES[mode]).map(key => ({ key, src: p.src[key] || '' })).filter(x => EDITING || x.src);
+    if (row.length) {
       const k = row.length, set = k === 1 ? 'full' : mode === 'stagger' && k === 3 ? 'stagger' : k === 2 ? 'pair' : 'trio';
       rows.push(`<section class="cp-media cp-grid cp-${set}" data-row="${n}">${rowSwitch(n, mode)}${row.map((x, j) => picture(x, 'cp-c', alt(set === 'full' ? 'showcase' : 'detail'), j % 2 ? 'left' : 'right')).join('')}</section>`);
-      n++;
     }
-    if (texts.length) rows.push(texts.shift());
+    if (t < texts.length) rows.push(texts[t++]);
   }
   const studio = p.resultsIntro && /through/i.test(p.resultsIntro) ? p.resultsIntro.replace(/^Delivered through\s*/i, '') : '';
   const links = [p.liveUrl && `<a href="${esc(p.liveUrl)}" target="_blank" rel="noopener" data-cv="scenes.case.live,@case:liveUrl" data-scramble>${esc(CASE.live)}</a>`, p.sourceUrl && `<a href="${esc(p.sourceUrl)}" target="_blank" rel="noopener" data-cv="scenes.case.source,@case:sourceUrl" data-scramble>${esc(CASE.source)}</a>`].filter(Boolean).join('');
@@ -156,7 +150,8 @@ function splitLines(el) {
   const text = el.textContent;
   el.dataset.rvText = text;
   const words = [];
-  el.innerHTML = text.split('\n').map(para => para.split(/\s+/).filter(Boolean).map(w => { words.push(w); return `<span class="cp-w">${esc(w)}</span>`; }).join(' ')).join('<br>');
+  // a blank line between paragraphs stays a blank line
+  el.innerHTML = text.split('\n').map(para => (para.trim() ? para.split(/\s+/).filter(Boolean) : ['\u00a0']).map(w => { words.push(w); return `<span class="cp-w">${esc(w)}</span>`; }).join(' ')).join('<br>');
   const lines = [];
   let top = null, cur = null;
   el.querySelectorAll('.cp-w').forEach((s, k) => {
