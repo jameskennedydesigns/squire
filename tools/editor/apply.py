@@ -195,10 +195,9 @@ def main(doc_path, assets_dir):
     for i, p in enumerate(s.get('projects', [])):
         base = 'project-' + (p.get('slug') or str(i + 1))
         for f in ('disc', 'image'): p[f] = resolve(p.get(f), f'{base}-{f}')
-        for n in range(1, 9):          # gallery under /2: up to 8 blocks
-            c = p.get('case') or {}
-            if f'gallery{n}' in c: c[f'gallery{n}'] = resolve(c[f'gallery{n}'], f'{base}-gallery{n}')
         c = p.get('case') or {}
+        for k in list(c):              # gallery pictures: gallery1, gallery2 … (a row under every section)
+            if re.fullmatch(r'gallery\d+', k): c[k] = resolve(c[k], f'{base}-{k}')
         for k in list(c):              # optional section images: image1 … image5, plus image4_2 … image5_4 (2 / 4 image layouts)
             if re.fullmatch(r'image\d+(_\d+)?', k): c[k] = resolve(c[k], f'{base}-{k.replace("_", "-")}')
     for i, p in enumerate(s.get('posts', [])):
