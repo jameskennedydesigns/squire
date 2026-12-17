@@ -106,7 +106,7 @@ export const FIELDS = /*FIELDS*/[
 "label": "Label on the active project",
 "default": "Open project",
 "type": "text",
-"hint": "The list shows your projects (up to 7, in the order set under Work & projects). Each name opens its page."
+"hint": "The list shows your projects (up to 16, in the order set under Work & projects). Each name opens its page."
 },
 {
 "scene": "Brands line",

@@ -200,16 +200,16 @@ export function createExplore(stage, { open }) {
     const cw0 = P.w / cols0, ch0 = P.h / ROWS;
     Z = Math.max(1, Math.min(vh / (1.5 * ch0), vw / (1.6 * cw0)));
     const cw = cw0 * Z, ch = ch0 * Z, gap = (small ? 6 : 10) * Z, w = cw - gap, h = ch - gap;
-    // Rows of every project once each. Each row sits half a piece over from the one above and runs ceil(n / 2) places
-    // on, so a project's piece in the next row is half the block away, and two rows down it is straight below: both
-    // further than the screen, so the same project never shows twice at once (at most a sliver at opposite edges).
-    const n = Math.max(1, items.length), shift = Math.ceil(n / 2);
+    // Rows of every project once each. Each row sits half a piece over from the one above, and the rows take turns
+    // starting a third of the way along the projects, so the panel's three rows show three different stretches of
+    // them: with enough projects (three times the pieces across, plus one) none shows twice at once.
+    const n = Math.max(1, items.length), shift = Math.round(n / 3);
     const cols = n * Math.max(1, Math.ceil(Math.max(cols0 + 1, vw * 1.25 / cw) / n));
-    const perCol = 2 * Math.ceil(Math.max(ROWS + 1, Math.ceil(vh * 1.25 / ch)) / 2);
+    const perCol = 6 * Math.ceil(Math.max(ROWS + 1, Math.ceil(vh * 1.25 / ch)) / 6);   // the stagger repeats every 2 rows, the starts every 3
     PW = cols * cw; PH = perCol * ch;
     const place = [];
     for (let r = 0; r < perCol; r++) for (let c = 0; c < cols; c++) {
-      const odd = r % 2, it = items[(c + odd * shift) % n] || { src: '', slug: '', title: '' };
+      const odd = r % 2, it = items[(c + (r % 3) * shift) % n] || { src: '', slug: '', title: '' };
       const x = gap / 2 + (c + odd * .5) * cw, y = gap / 2 + r * ch;
       place.push({ it, m: thumb(it.src, 'l'), x, y, w, h, c });
       // the last piece of a shifted row runs past the block's edge: it shows again at the start of the row

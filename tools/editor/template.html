@@ -252,7 +252,7 @@ const DATA = /*__DATA__*/null;
     { id: 'site-settings', name: 'Site settings', eyebrow: 'Everywhere', intro: 'Your name, brand, location and contact details. They appear in the header, the studio address, the badge and wherever {name}, {brand}, {city}, {email} or {since} is used.' },
     { id: 's-hero', group: 'Your site, scene by scene', name: 'Hero', page: 'Scene: Hero', scene: 'hero', eyebrow: 'The top of the page', intro: 'The two-part headline with its scrolling word in brackets, the three small paragraphs and the Contact button. The floating cards are your project covers (set under Work & projects).' },
     { id: 's-startups', name: 'Startups', page: 'Scene: Startups', scene: 'startups', eyebrow: 'Beside the wall of work', intro: 'The headline that lights up word by word and the two paragraphs beside the tilted wall of your work.' },
-    { id: 's-work', name: 'Work & projects', page: 'Scene: Projects list', scene: 'list', eyebrow: 'The projects list + every project page', intro: 'Your projects (up to 7): their names make the list, each with its own field of pictures, and everything on each project page: copy, stats, cover and gallery images. Use the arrows to set the order.' },
+    { id: 's-work', name: 'Work & projects', page: 'Scene: Projects list', scene: 'list', eyebrow: 'The projects list + every project page', intro: 'Your projects (up to 16): their names make the list, each with its own field of pictures, and everything on each project page: copy, stats, cover and gallery images. Use the arrows to set the order.' },
     { id: 's-brands', name: 'Brands line', page: 'Scene: Brands line', scene: 'brands', eyebrow: 'The line that rides across', intro: 'The line that rides through the stack of project covers. The words in brackets get the brackets added for you.' },
     { id: 's-numbers', name: 'Numbers', page: 'Scene: Numbers', scene: 'numbers', eyebrow: 'Beside the dark window', intro: 'The line that resolves letter by letter before the window opens onto your work.' },
     { id: 's-explore', name: 'Explore work', page: 'Scene: Explore work', scene: 'explore', eyebrow: 'The bent gallery', intro: 'The full-screen gallery of every project picture under the lens. Click a piece on the canvas to open its project page.' },
@@ -734,7 +734,7 @@ const DATA = /*__DATA__*/null;
   }
   function renderProjects() {
     const ps = state.site.projects;
-    return `<section class="sec"><h2>Projects</h2><p class="sub">Up to 7. Their names make the projects list (each with its own field of pictures), their covers float through the hero, the brands stack and the Explore work gallery, and each opens its own project page. Use the ↑ ↓ arrows to set the order.</p>
+    return `<section class="sec"><h2>Projects</h2><p class="sub">Up to 16. Their names make the projects list (each with its own field of pictures), their covers float through the hero, the brands stack and the Explore work gallery, and each opens its own project page. Use the ↑ ↓ arrows to set the order.</p>
       ${ps.map((p, i) => {
         const c = p.case || {};
         const cv = k => has(c, k) ? c[k] : (DEF.caseDefaults[k] ?? '');
@@ -764,7 +764,7 @@ const DATA = /*__DATA__*/null;
           <p style="padding-top:8px"><button class="btn ghost small" data-projdel="${i}" type="button">Remove this project</button></p>
         </div></details>`;
       }).join('')}
-      ${ps.length < 7 ? '<p style="margin-top:16px"><button class="btn ghost small" data-projadd type="button">Add a project</button></p>' : ''}</section>`;
+      ${ps.length < 16 ? '<p style="margin-top:16px"><button class="btn ghost small" data-projadd type="button">Add a project</button></p>' : ''}</section>`;
   }
 
   /* ---- Posts -------------------------------------------------------------- */

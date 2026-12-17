@@ -64,7 +64,7 @@ export function image(key) {
 
 const split = value => String(value || '').split(',').map(s => s.trim()).filter(Boolean);
 
-export const PROJECTS = (S.projects || []).slice(0, 7).map((p, index) => {
+export const PROJECTS = (S.projects || []).slice(0, 16).map((p, index) => {
   const c = p.case || {};
   // a slot is a gallery picture (as many as the page needs) or one of the older extra images
   const isSlot = k => /^gallery\d+$|^image[345]$/.test(k);
