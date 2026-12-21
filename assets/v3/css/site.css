@@ -91,11 +91,12 @@ ol,ul{list-style:none}
 .marquee{display:inline-block;overflow:hidden;vertical-align:bottom;width:var(--word-w,2.2em);height:1em;line-height:1;margin:0 .02em}
 .marquee-track{display:inline-flex;white-space:nowrap;will-change:transform}
 .marquee-track span{padding-right:.28em}
-.hero-texts{position:absolute;left:0;right:0;bottom:6.2vh;height:120px}
-.hero-text{position:absolute;max-width:280px;font:500 var(--body)/1.1 var(--sans);letter-spacing:-.01em}
-.hero-text-1{left:29.5%;top:0}
-.hero-text-2{left:40%;top:46px}
-.hero-text-3{left:52%;top:94px}
+.hero-texts{position:absolute;left:0;right:0;bottom:6.2vh;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+/* stacked in flow, stepping right: a longer line of copy pushes the next one down instead of running into it */
+.hero-text{max-width:280px;margin:0;font:500 var(--body)/1.1 var(--sans);letter-spacing:-.01em}
+.hero-text-1{margin-left:29.5%}
+.hero-text-2{margin-left:40%}
+.hero-text-3{margin-left:52%}
 
 /* ---------- startups (library) ---------- */
 .startups{z-index:3;pointer-events:none}
@@ -258,7 +259,7 @@ ol,ul{list-style:none}
   .hero-title{top:96px;flex-direction:column;gap:12px}
   .hero-group-2{align-self:flex-end}
   .hero-texts{left:var(--m);right:var(--m);height:auto;display:flex;flex-direction:column;gap:10px}
-  .hero-text{position:static;max-width:300px;font-size:14px}
+  .hero-text{position:static;max-width:300px;font-size:14px;margin-left:0}
   .hero-text-2{align-self:flex-end;text-align:right}
   .startups-title{left:var(--m);right:var(--m);width:auto;top:auto;bottom:calc(var(--m) + 196px)}
   .startups-copy{width:44%}
