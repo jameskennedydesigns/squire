@@ -88,7 +88,7 @@ export function createDeck(stageEl, { open, still = false }) {
     const m = thumb(src, size);
     if (!m) return { pic: null, aspect: .75 };
     const vid = moving && isVideo(src) ? (clipOf(src) || src) : '';
-    const pic = vid ? S.picture(vid, true, m.video ? '' : m.url) : S.picture(m.url, m.video);
+    const pic = vid ? S.picture(vid, true, m.video ? m.poster || '' : m.url) : S.picture(m.url, m.video, m.poster || '');
     if (pic && typeof pic === 'object') srcOf.set(pic, src);
     return { pic, aspect: m.w && m.h ? m.w / m.h : .75 };
   };

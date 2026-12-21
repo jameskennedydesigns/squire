@@ -288,25 +288,58 @@ export function createStage(canvas, { still = false } = {}) {
   // ---- pictures ----
   const textures = new Map();
   const mipmaps = true;
-  function paint(t, src) {
-    const img = new Image();
-    img.decoding = 'async';
-    img.onload = () => {
-      if (t.live) return; // the clip is already playing on it
-      t.aspect = img.naturalWidth / Math.max(1, img.naturalHeight) || 1;
-      // drawn onto a power-of-two canvas so it can be mipmapped: a big picture on a small card stays smooth
-      const W = Math.min(1024, pot(img.naturalWidth)), H = Math.min(1024, pot(img.naturalHeight));
-      const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-      const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, W, H);
-      gl.bindTexture(gl.TEXTURE_2D, t.tex);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
-      if (mipmaps) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
-      const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
-      if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
-      t.painted = true;
+  const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+  // A picture is fetched, decoded and scaled to a power-of-two size off the main thread (createImageBitmap, where
+  // the browser has it), then handed to the GPU: at once when a card is waiting for it, else in idle time, one at a
+  // time, so uploads don't land in the middle of an animation.
+  const uploads = [];
+  function paint(t, url) {
+    const ready = (src, w, h) => {
+      if (t.live) { if (src.close) src.close(); return; } // the clip is already playing on it
+      t.aspect = w / Math.max(1, h) || 1;
+      t.upload = () => {
+        t.upload = null;
+        if (t.live) return;
+        gl.bindTexture(gl.TEXTURE_2D, t.tex);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+        if (src.close) src.close();
+        if (mipmaps) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
+        if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+        t.painted = true;
+      };
+      if (t.wanted) t.upload(); else { uploads.push(t); if (uploads.length === 1) idle(drain, { timeout: 1000 }); }
     };
-    img.src = src;
+    // a power-of-two size, so it can be mipmapped: a big picture on a small card stays smooth
+    const potOf = (w, h) => [Math.min(1024, pot(w)), Math.min(1024, pot(h))];
+    // the file decoded and scaled off the main thread; where the browser can't, an image drawn onto a canvas
+    const viaCanvas = () => {
+      const img = new Image(); img.decoding = 'async';
+      img.onload = () => {
+        const [W, H] = potOf(img.naturalWidth, img.naturalHeight);
+        const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+        const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, W, H);
+        ready(cv, img.naturalWidth, img.naturalHeight);
+      };
+      img.src = url;
+    };
+    if (!window.createImageBitmap) return viaCanvas();
+    fetch(url).then(r => r.ok ? r.blob() : Promise.reject()).then(async blob => {
+      const probe = await createImageBitmap(blob);
+      const w = probe.width, h = probe.height; probe.close();
+      const [W, H] = potOf(w, h);
+      const bmp = await createImageBitmap(blob, { resizeWidth: W, resizeHeight: H, resizeQuality: 'high' });
+      if (bmp.width !== W || bmp.height !== H) { bmp.close(); throw 0; }
+      ready(bmp, w, h);
+    }).catch(viaCanvas);
+  }
+  function drain(d) {
+    while (uploads.length) {
+      const t = uploads.shift();
+      if (t.upload) t.upload();
+      if (d.timeRemaining() < 10) break;
+    }
+    if (uploads.length) idle(drain, { timeout: 1000 });
   }
   // a picture drawn on a power-of-two canvas, shown at the given aspect; call .paint() again after redrawing it
   function drawn(cv, aspect) {
@@ -337,27 +370,58 @@ export function createStage(canvas, { still = false } = {}) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    if (video) {
-      if (poster) paint(t, poster);
+    // nothing is fetched until the picture is first drawn (or the page is idle: warm()), so the first screen loads
+    // only what it shows
+    t.poster = poster;
+    t.load = (posterOnly = false) => {
+      if (t.loaded >= (posterOnly ? 1 : 2)) return;
+      if (!t.loaded) { if (!video) paint(t, url); else if (poster) paint(t, poster); }
+      t.loaded = 1;
+      if (!video || posterOnly) return;
       const v = document.createElement('video');
-      v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
+      // held still (the Site Editor's edit mode) a clip shows one frame, so only enough of it to show that is fetched
+      v.muted = true; v.loop = true; v.playsInline = true; v.preload = still ? 'metadata' : 'auto'; v.crossOrigin = 'anonymous';
       v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
-      v.src = url;
+      v.src = still ? url.replace(/#.*$/, '') + '#t=0.1' : url;
       v.addEventListener('loadeddata', () => { t.aspect = v.videoWidth / Math.max(1, v.videoHeight) || 1; t.ready = true; });
-      t.el = v;
-    } else paint(t, url);
+      // a new frame is uploaded only when the clip has one (a 30 fps clip on a 120 Hz screen: a quarter of the uploads)
+      if (v.requestVideoFrameCallback) { t.rvfc = true; const tick = () => { t.fresh = true; v.requestVideoFrameCallback(tick); }; v.requestVideoFrameCallback(tick); }
+      t.el = v; t.loaded = 2;
+    };
+    t.loaded = 0;
+    pending.push(t);
     return t;
+  }
+  // the rest of the pictures' stills come in while the page is idle, a few at a time, so they are there before
+  // they are needed (clips start only when drawn)
+  const pending = [];
+  const idle = window.requestIdleCallback || (f => setTimeout(() => f({ timeRemaining: () => 8 }), 200));
+  function warm(d) {
+    while (pending.length && d.timeRemaining() > 4) { const t = pending.shift(); if (!t.loaded) t.load(true); }
+    if (pending.length) idle(warm, { timeout: 2000 });
+  }
+  const warmSoon = () => setTimeout(() => idle(warm, { timeout: 2000 }), 1200);
+  if (document.readyState === 'complete') warmSoon(); else addEventListener('load', warmSoon, { once: true });
+  // clips that were not drawn for a moment stop playing (and decoding)
+  const playing = new Set();
+  function rest() {
+    for (const t of playing) if (frameNo - t.shown > 20) { t.el.pause(); playing.delete(t); }
   }
   let frameNo = 0;
   function feedVideo(t) {
+    if (t.loaded < 2) t.load();
     const v = t.el;
-    if (v.paused && !still) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+    t.shown = frameNo;
+    if (v.paused && !still) { const p = v.play(); if (p && p.catch) p.catch(() => {}); playing.add(t); }
     if (!t.ready || v.readyState < 2 || t.fed === frameNo) return;
-    t.fed = frameNo;
+    if (t.live && t.rvfc && !t.fresh) return;
+    t.fed = frameNo; t.fresh = false;
     gl.bindTexture(gl.TEXTURE_2D, t.tex);
     try {
       if (!t.live) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); t.live = true; }
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v);
+      // the same size as the last frame: written into the texture in place rather than a new one each frame
+      if (t.vw === v.videoWidth && t.vh === v.videoHeight) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, v);
+      else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v); t.vw = v.videoWidth; t.vh = v.videoHeight; }
     } catch (e) { /* not ready yet */ }
   }
 
@@ -392,6 +456,7 @@ export function createStage(canvas, { still = false } = {}) {
   // cards: [{ pic, at, q, w, h, bend, axis, flutter, phase, alpha, corner, haze, shade, tube, box }]
   function draw(cards, cam, fx) {
     frameNo++;
+    if (frameNo % 15 === 0) rest();
     const cw = canvas.width, ch = canvas.height;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.viewport(0, 0, cw, ch);
@@ -413,7 +478,9 @@ export function createStage(canvas, { still = false } = {}) {
     for (const c of cards) {
       if (!(c.alpha > .003)) continue;
       const t = c.pic;
+      if (t) { t.wanted = true; if (t.upload) t.upload(); }
       if (t && t.video) feedVideo(t);
+      else if (t && !t.loaded && t.load) t.load();
       gl.bindTexture(gl.TEXTURE_2D, t ? t.tex : null);
       gl.uniform1f(P.u.uHasTex, t && (t.ready || t.painted) ? 1 : 0);
       // the picture cut to fill the card's shape

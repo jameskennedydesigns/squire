@@ -230,12 +230,14 @@ export function createExplore(stage, { open }) {
     if (gl) {
       if (!clips.has(src)) {
         const v = document.createElement('video');
-        v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto'; v.setAttribute('aria-hidden', 'true'); v.src = c;
+        v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'none'; v.setAttribute('aria-hidden', 'true'); v.src = c;
+        v.fresh = true;
+        if (v.requestVideoFrameCallback) { const tick = () => { v.fresh = true; v.requestVideoFrameCallback(tick); }; v.requestVideoFrameCallback(tick); }
         clips.set(src, v);
       }
-      return m;
+      return m.video ? (m.poster ? { ...m, url: m.poster, video: false } : m) : m;
     }
-    return { ...m, url: c, video: true, poster: m.video ? '' : m.url };
+    return { ...m, url: c, video: true, poster: m.video ? m.poster || '' : m.url };
   }
   tilesEl.addEventListener('click', e => { const a = e.target.closest('[data-project-link]'); if (!a || EDITING) return; e.preventDefault(); if (moved < 6) openPiece(+a.dataset.i); });
   // the piece last opened: coming back, the field centres on it
@@ -480,9 +482,10 @@ export function createExplore(stage, { open }) {
     const cw = paintCanvas.width, ch = paintCanvas.height, sx = cw / PW, sy = ch / PH;
     let drawn = false;
     gl.bindTexture(gl.TEXTURE_2D, texObj);
+    const fresh = new Set(); clips.forEach(v => { if (v.fresh) { fresh.add(v); v.fresh = !v.requestVideoFrameCallback; } });
     for (const p of tiles) {
       const v = clips.get(p.it.src);
-      if (!v || v.readyState < 2 || !v.videoWidth || !near(p.x, p.w, 0, PW) || !near(p.y, p.h, 1, PH)) continue;
+      if (!v || !fresh.has(v) || v.readyState < 2 || !v.videoWidth || !near(p.x, p.w, 0, PW) || !near(p.y, p.h, 1, PH)) continue;
       const dx = Math.round(p.x * sx), dy = Math.round(p.y * sy), dw = Math.round(p.w * sx), dh = Math.round(p.h * sy);
       const x0 = Math.max(0, dx), y0 = Math.max(0, dy), x1 = Math.min(cw, dx + dw), y1 = Math.min(ch, dy + dh);
       if (x1 <= x0 || y1 <= y0) continue;
@@ -494,8 +497,10 @@ export function createExplore(stage, { open }) {
         drawn = true;
       } catch (e) {}
     }
-    if (drawn) gl.generateMipmap(gl.TEXTURE_2D);
+    // the smaller copies only show where the lens squeezes the field: they keep up a few times a second
+    if (drawn && ++mipTick % 3 === 0) gl.generateMipmap(gl.TEXTURE_2D);
   }
+  let mipTick = 0;
   const veiledNow = () => !!state.veil;
 
   // ---- back from a project: the field centres on the piece that was opened, which shrinks back into its place from
@@ -542,7 +547,7 @@ export function createExplore(stage, { open }) {
         const card = document.createElement('div');
         card.className = 'eb-card';
         card.style.cssText = `left:${l.toFixed(1)}px;top:${t.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px`;
-        for (const m of (els[j] ? [...els[j].children] : [])) { const c = m.cloneNode(true); card.append(c); if (c.tagName === 'VIDEO') { c.muted = true; c.play().catch(() => {}); } }
+        for (const m of (els[j] ? [...els[j].children] : [])) { const c = m.cloneNode(true); card.append(c); if (c.tagName === 'VIDEO') { c.removeAttribute('data-lazy'); if (!c.getAttribute('src') && c.dataset.src) c.src = c.dataset.src; c.muted = true; c.play().catch(() => {}); } }
         backEl.append(card);
         const dx = l + w / 2 - cx, dy = t + h / 2 - cy, d = Math.hypot(dx, dy);
         if (j === i && d < 2) {

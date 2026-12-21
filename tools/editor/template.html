@@ -482,6 +482,15 @@ const DATA = /*__DATA__*/null;
   const HISTORY = 'editor/history', SLOTS = 12, SNAP_EVERY = 20 * 60 * 1000, DAYS_KEPT = 14, KEEP_EXTRA = 10;
   let history = null, histQ = Promise.resolve();
   // a write that never answers must not hold up the queue (or a save waiting on it)
+  // Video thumbnails (fields, the uploads picker) fetch only their first frame, and only once they scroll into view:
+  // a long list of uploads no longer pulls every video at once.
+  const thumbIO = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    const v = e.target; thumbIO.unobserve(v);
+    v.preload = 'metadata'; v.src = v.dataset.thumb.replace(/#.*$/, '') + '#t=0.1';
+  }), { rootMargin: '200px' });
+  const watchThumbs = n => { if (n.nodeType !== 1) return; if (n.matches('video[data-thumb]')) thumbIO.observe(n); else if (n.firstElementChild) n.querySelectorAll('video[data-thumb]').forEach(v => thumbIO.observe(v)); };
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(watchThumbs))).observe(document.documentElement, { childList: true, subtree: true });
   const within = (ms, p) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout', message: 'No answer within ' + ms / 1000 + ' s' }), ms))]);
   const editsIn = c => c ? Object.keys(c.text || {}).length + Object.keys(c.links || {}).length + Object.keys(c.images || {}).length : 0;
   async function loadHistory() {
@@ -668,7 +677,7 @@ const DATA = /*__DATA__*/null;
     const local = v && !/^(https?:|data:|asset:|\/)/.test(v);
     const isDefault = f.default && v === f.default && !ch;
     const vid = /\.(mp4|webm|mov)(\?|#|$)/i.test(v || '') || /^video\//.test(assetTypes[String(v).replace(/^asset:/, '')] || '');
-    const thumb = gone ? 'Removed' : !v ? (scene ? 'Empty' : 'Placeholder') : vid ? `<video src="${esc(local ? 'site/' + v : src)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(local ? 'site/' + v : src)}" alt="">`;
+    const thumb = gone ? 'Removed' : !v ? (scene ? 'Empty' : 'Placeholder') : vid ? `<video data-thumb="${esc(local ? 'site/' + v : src)}" muted playsinline preload="none"></video>` : `<img src="${esc(local ? 'site/' + v : src)}" alt="" loading="lazy" decoding="async">`;
     return `<div class="row ${ch ? 'changed' : ''}" data-key="${esc(k)}">
       <div class="meta"><label>${esc(f.label)}</label><span class="key">${esc(k)}</span>
         <div class="acts">${scene
@@ -1161,7 +1170,7 @@ const DATA = /*__DATA__*/null;
       assets.list().then(r => {
         const list = (r.assets || []).filter(a => /^(image|video)\//.test(a.contentType)).reverse();
         list.forEach(a => { assetTypes[a.id] = a.contentType; });
-        grid.innerHTML = list.length ? list.map(a => `<button type="button" data-aid="${esc(a.id)}" aria-label="Uploaded ${esc(a.contentType)}">${/^video/.test(a.contentType) ? `<video src="${esc(a.url)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(a.url)}" alt="" loading="lazy">`}</button>`).join('') : '<span class="hint">Nothing uploaded yet.</span>';
+        grid.innerHTML = list.length ? list.map(a => `<button type="button" data-aid="${esc(a.id)}" aria-label="Uploaded ${esc(a.contentType)}">${/^video/.test(a.contentType) ? `<video data-thumb="${esc(a.url)}" muted playsinline preload="none"></video>` : `<img src="${esc(a.url)}" alt="" loading="lazy" decoding="async">`}</button>`).join('') : '<span class="hint">Nothing uploaded yet.</span>';
         grid.onclick = e => { const b = e.target.closest('[data-aid]'); if (b && !uploading) done('asset:' + b.dataset.aid); };
       }).catch(() => { grid.innerHTML = '<span class="hint">Couldn’t list uploads.</span>'; });
     });
@@ -1413,7 +1422,7 @@ const DATA = /*__DATA__*/null;
     const thumb = v => {
       if (!v || v === 'none') return `<span>${v ? 'Removed' : 'Empty'}</span>`;
       const local = !/^(https?:|data:|asset:|\/)/.test(v), src = local ? 'site/' + v : imgSrc(v);
-      return /\.(mp4|webm|mov)(\?|#|$)/i.test(v) || /^video\//.test(assetTypes[String(v).replace(/^asset:/, '')] || '') ? `<video src="${esc(src)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(src)}" alt="">`;
+      return /\.(mp4|webm|mov)(\?|#|$)/i.test(v) || /^video\//.test(assetTypes[String(v).replace(/^asset:/, '')] || '') ? `<video data-thumb="${esc(src)}" muted playsinline preload="none"></video>` : `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">`;
     };
     const f0 = byKey[keys[0]] || {};
     for (;;) {
