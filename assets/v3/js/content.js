@@ -2,7 +2,7 @@
 // (assets/v2/js/data.js): every text is a field in fields.js, edited in the Site Editor.
 import { t, image, still, stillSize, isVideo, isGif, clipOf, PROJECTS, NAME, BRAND, EMAIL, SOCIALS } from '../../v2/js/data.js';
 
-export { t, image, PROJECTS, NAME, BRAND, EMAIL, SOCIALS, isVideo };
+export { t, image, PROJECTS, NAME, BRAND, EMAIL, SOCIALS, isVideo, clipOf };
 export const lines = key => t(key).split('\n').map(s => s.trim()).filter(Boolean);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const SITE = window.SITE || {};
@@ -22,7 +22,7 @@ export function thumb(src, size = 's') {
 export function mediaHTML(m, alt = '') {
   if (!m) return '';
   return m.video
-    ? `<video src="${esc(m.url)}" muted loop playsinline autoplay preload="metadata" aria-hidden="true"></video>`
+    ? `<video src="${esc(m.url)}"${m.poster ? ` poster="${esc(m.poster)}"` : ''} muted loop playsinline autoplay preload="metadata" aria-hidden="true"></video>`
     : `<img src="${esc(m.url)}" alt="${esc(alt)}" decoding="async" draggable="false">`;
 }
 

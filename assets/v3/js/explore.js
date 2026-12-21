@@ -5,7 +5,7 @@
 // towards the edges into split-colour rays, the way light does through glass.
 // A fast throw draws them out along the way it goes.
 // Without WebGL (and in the Site Editor's Edit mode) the same field shows flat.
-import { t, lines, esc, thumb, mediaHTML, WORK, rng, clamp, lerp, span, EDITING, cvImg } from './content.js';
+import { t, lines, esc, thumb, mediaHTML, WORK, rng, clamp, lerp, span, EDITING, cvImg, clipOf } from './content.js';
 import { PAPER } from './theme.js';
 const smooth = v => v * v * (3 - 2 * v);
 
@@ -211,15 +211,31 @@ export function createExplore(stage, { open }) {
     for (let r = 0; r < perCol; r++) for (let c = 0; c < cols; c++) {
       const odd = r % 2, it = items[(c + (r % 3) * shift) % n] || { src: '', slug: '', title: '' };
       const x = gap / 2 + (c + odd * .5) * cw, y = gap / 2 + r * ch;
-      place.push({ it, m: thumb(it.src, 'l'), x, y, w, h, c });
+      place.push({ it, m: pieceMedia(it.src), x, y, w, h, c });
       // the last piece of a shifted row runs past the block's edge: it shows again at the start of the row
-      if (x + w > PW) place.push({ it, m: thumb(it.src, 'l'), x: x - PW, y, w, h, c, ghost: true });
+      if (x + w > PW) place.push({ it, m: pieceMedia(it.src), x: x - PW, y, w, h, c, ghost: true });
     }
     tilesEl.style.height = PH + 'px'; tilesEl.style.width = PW + 'px';
     tilesEl.innerHTML = place.map((p, j) => `<a class="tile" href="/projects/${esc(p.it.slug)}/" data-project-link="${esc(p.it.slug)}" data-i="${j}"${cvImg(p.it.slug, p.it.src)}${p.ghost ? ' tabindex="-1" aria-hidden="true"' : ''} aria-label="${esc(p.it.title)}" style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px;width:${p.w.toFixed(1)}px;height:${p.h.toFixed(1)}px">${p.m ? mediaHTML(p.m, p.it.title) : `<span class="tile-name"><small>${esc(p.it.year || '')}</small>${esc(p.it.title)}</span>`}</a>`).join('');
     tiles.length = 0; place.forEach(p => tiles.push(p));
-    if (gl) tilesEl.querySelectorAll('video').forEach(v => v.pause());
     paintSoon();
+  }
+  // A piece's picture: its still, or for a video or GIF its card-sized looping clip. Through the lens the field is
+  // one painted texture, so there the piece is painted from its still and the clip (one shared player per picture)
+  // is drawn into the texture frame by frame while it is in view (playClips). In the Site Editor it stays still.
+  const clips = new Map();
+  function pieceMedia(src) {
+    const m = thumb(src, 'l'), c = !EDITING && clipOf(src);
+    if (!m || !c) return m;
+    if (gl) {
+      if (!clips.has(src)) {
+        const v = document.createElement('video');
+        v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto'; v.setAttribute('aria-hidden', 'true'); v.src = c;
+        clips.set(src, v);
+      }
+      return m;
+    }
+    return { ...m, url: c, video: true, poster: m.video ? '' : m.url };
   }
   tilesEl.addEventListener('click', e => { const a = e.target.closest('[data-project-link]'); if (!a || EDITING) return; e.preventDefault(); if (moved < 6) openPiece(+a.dataset.i); });
   // the piece last opened: coming back, the field centres on it
@@ -444,8 +460,43 @@ export function createExplore(stage, { open }) {
     }
     if (backTo >= 0) playBack(backTo);
     else if (!back.wanted && !back.playing) root.classList.remove('returning');
-    if (gl && painted) draw();
+    if (gl && painted) { playClips(); draw(); }
   }
+
+  // ---- the moving pieces: each clip's current frame drawn into its places in the texture (those in or near the
+  // window), about 25 times a second; the players stop when the gallery is out of sight ----
+  const scratch = document.createElement('canvas'), sg = scratch.getContext('2d');
+  let clipAt = 0, idle = 0;
+  function playClips() {
+    if (!clips.size || veiledNow()) return;
+    clearTimeout(idle); idle = setTimeout(() => clips.forEach(v => v.pause()), 400);
+    clips.forEach(v => { if (v.paused) v.play().catch(() => {}); });
+    const now = performance.now();
+    if (now - clipAt < 40) return;
+    clipAt = now;
+    const z = state.zoom || 1, fw = state.w / z, fh = state.h / z;
+    const lo = [state.off[0] - fw * .5, state.off[1] - fh * .5], hi = [state.off[0] + fw * 1.5, state.off[1] + fh * 1.5];
+    const near = (a, w, i, P) => { for (let k = Math.floor((lo[i] - a - w) / P); k <= Math.ceil((hi[i] - a) / P); k++) if (a + k * P < hi[i] && a + k * P + w > lo[i]) return true; return false; };
+    const cw = paintCanvas.width, ch = paintCanvas.height, sx = cw / PW, sy = ch / PH;
+    let drawn = false;
+    gl.bindTexture(gl.TEXTURE_2D, texObj);
+    for (const p of tiles) {
+      const v = clips.get(p.it.src);
+      if (!v || v.readyState < 2 || !v.videoWidth || !near(p.x, p.w, 0, PW) || !near(p.y, p.h, 1, PH)) continue;
+      const dx = Math.round(p.x * sx), dy = Math.round(p.y * sy), dw = Math.round(p.w * sx), dh = Math.round(p.h * sy);
+      const x0 = Math.max(0, dx), y0 = Math.max(0, dy), x1 = Math.min(cw, dx + dw), y1 = Math.min(ch, dy + dh);
+      if (x1 <= x0 || y1 <= y0) continue;
+      if (scratch.width !== x1 - x0 || scratch.height !== y1 - y0) { scratch.width = x1 - x0; scratch.height = y1 - y0; }
+      const iw = v.videoWidth, ih = v.videoHeight, s = Math.max(dw / iw, dh / ih);
+      try {
+        sg.drawImage(v, dx - x0 + (dw - iw * s) / 2, dy - y0 + (dh - ih * s) / 2, iw * s, ih * s);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, y0, gl.RGB, gl.UNSIGNED_BYTE, scratch);
+        drawn = true;
+      } catch (e) {}
+    }
+    if (drawn) gl.generateMipmap(gl.TEXTURE_2D);
+  }
+  const veiledNow = () => !!state.veil;
 
   // ---- back from a project: the field centres on the piece that was opened, which shrinks back into its place from
   // the whole screen while the pieces round it come in from every side, each along its line from the middle: the
