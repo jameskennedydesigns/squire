@@ -358,7 +358,7 @@ window.CONTENT = {
           "statement": "Personalization starts with what a person tells their care team."
         },
         "disc": "",
-        "image": "assets/img/project-accolade-image.png",
+        "image": "assets/img/project-accolade-image.mp4",
         "services": "Product Vision, Creative Direction, Motion Design, Product Design, Generative AI",
         "shape": "portrait",
         "slug": "accolade",
