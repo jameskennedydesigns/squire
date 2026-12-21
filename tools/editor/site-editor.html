@@ -1250,6 +1250,12 @@ const DATA = {"site": {"name": "Your Name", "brand": "", "role": "Design Enginee
         for (const k in a) walk(a[k], b[k]);
       };
       walk({ site: state.site, images: state.images }, { site: c.site || {}, images: c.images || {} });
+      // Only use a site copy this editor actually carries; otherwise keep reading the upload.
+      const have = {};
+      await Promise.all([...new Set(Object.values(applied))].map(async p => {
+        try { const r = await within(4000, fetch(siteBase + p, { method: 'HEAD' })); have[p] = r.ok; } catch (e) { have[p] = false; }
+      }));
+      for (const id in applied) if (!have[applied[id]]) delete applied[id];
     } catch (e) {}
     return applied;
   }

@@ -1,4 +1,4 @@
-/* Content overrides — applied from the Site Editor on 2026-12-17.
+/* Content overrides — applied from the Site Editor on 2026-12-21.
    Replace this whole file with the one the editor exports.
    Empty = the site shows its built-in defaults. */
 window.CONTENT = {
@@ -326,8 +326,24 @@ window.CONTENT = {
           "approach2": "Three products follow one member’s story. The Accolade member app helps members and their families understand benefits, access care and decide what to do next. CareEQ gives health assistants, nurses, physicians and providers the member’s history and the current conversation, to identify options and coordinate care. The employer dashboard helps HR and benefits leaders manage benefits and understand the value of the combined offering.",
           "challenge": "After two acquisitions, Accolade was moving from helping people navigate healthcare to providing care directly. It had a clear ambition for employee health and for the value employers received from their benefits programs, but it still needed to show how the combined organization would deliver on it. We began without detailed product requirements or interface specifications.",
           "credits": "James Kennedy — Principal and Lead Designer, creative direction and motion design. With healthcare specialists, and Accolade’s internal clinicians reviewing the care journey.",
+          "gallery1": "assets/img/project-accolade-gallery1.png",
+          "gallery11": "assets/img/project-accolade-gallery11.mp4",
+          "gallery12": "assets/img/project-accolade-gallery12.mp4",
+          "gallery16": "assets/img/project-accolade-gallery16.png",
+          "gallery17": "assets/img/project-accolade-gallery17.mp4",
+          "gallery18": "assets/img/project-accolade-gallery18.png",
+          "gallery19": "assets/img/project-accolade-gallery19.mp4",
+          "gallery2": "assets/img/project-accolade-gallery2.mp4",
+          "gallery3": "assets/img/project-accolade-gallery3.mp4",
+          "gallery4": "assets/img/project-accolade-gallery4.mp4",
+          "gallery5": "assets/img/project-accolade-gallery5.png",
+          "gallery6": "assets/img/project-accolade-gallery6.png",
+          "gallery7": "assets/img/project-accolade-gallery7.mp4",
+          "galleryCount": "8",
+          "layout": "full,full,trio,stagger,pair,full,full,stagger",
           "liveUrl": "",
           "more": "## Bringing generative AI into the conversation\nWhen I began the work, I had seen no precedent for a command-based generative AI experience that connected the patient and care team in this way. I wanted clinicians to be able to ask a question of the record or invoke a command without leaving the conversation, and the system to recognize relevant details as they emerged, even when the clinician never issued a command.\n\nThe two served different purposes. A command gave the clinician control over what to explore. A live suggestion could surface something they might otherwise miss. The clinician could review the suggestion with the member, and the member could accept, ask for help or decline, with that decision visible to the care team.\n\n## Katherine’s care journey\nOne member’s story carried the whole film.\n\n1. Katherine Olsen tells her clinician that prescriptions are expensive and evening visits work best.\n2. As the clinician writes, CareEQ maps those details to a prescription cost review and evening video visit options, with no manual mapping step.\n3. The clinician reviews the suggestions and shares the relevant next steps.\n4. Katherine sees potential savings of $360 a year on a prescription. She can ask her care team a question, opt in to a review or dismiss the suggestion; agreeing to a review doesn’t change her prescription.\n5. When Katherine accepts her plan or books a follow-up, her care team sees the update, and a colleague can add notes to the same record.\n\n## The CareEQ clinician workspace\nOverview and Member Activity show appointments, recent actions and care team updates in a weekly view.\n\nEncounter notes support typing, voice dictation, live transcription and a radial slash menu for details such as symptoms and barriers.\n\nAsk CareEQ answers questions in the context of the encounter, with suggested actions kept available for the clinician to review.\n\nBest-fit care compares providers, availability and visit formats, and quick profiles preserve the task at hand.\n\nVideo visits show the member full screen with a smaller clinician view, and controls for microphone, camera, transcription and suggested prompts.\n\nCare plans offer list and roadmap views, and handoffs preserve the reason for a recommendation and the next action.\n\n## The Accolade member experience\nMembers can find care, compare clinicians, book or reschedule visits, join a video call, review recommendations and track their plan. The desktop dashboard mirrors the core mobile interactions. Recommendations explain the next step in plain language and offer a direct way to reach the care team.\n\n## Creative direction and motion\nI used motion to show who takes the next action. A voice note transcribes across the width of the card. Ask CareEQ surfaces a lower-cost option. When Katherine books a follow-up, the confirmation slides in front of the earlier care plan notification, keeping both decisions visible.\n\nThe Accolade A sits beside the CareEQ wordmark in Beirut Book; in Ask CareEQ, “Ask” stays in the interface sans serif. Color identifies people, signals status and draws attention to actions. The 3:4 motion clips isolate one interaction at a time at 60 fps.",
+          "order": "gallery1,gallery2,gallery4,gallery17,gallery19,gallery5,gallery6,gallery16,gallery7,gallery18,gallery8,gallery10,gallery11,gallery12,gallery3,gallery13,gallery14,gallery15",
           "outcome": "Accolade integrated CareEQ and the member experience into its healthcare services, connecting the tools care teams use during a visit with the guidance members receive afterward. Through film and motion, clients and investors saw how the services worked together from a member’s perspective, and the published case study reports greater customer confidence in what the combined company could deliver, and a product and services roadmap that gave teams a common direction.",
           "outcome2": "An Accolade executive described the ambition behind the work as “truly going to change our company and healthcare overall.”",
           "refs": "## Published case study\nhttps://www.concentrix.com/insights/case-studies/healthcare-experience-innovation-with-generative-ai/",
@@ -342,7 +358,7 @@ window.CONTENT = {
           "statement": "Personalization starts with what a person tells their care team."
         },
         "disc": "",
-        "image": "",
+        "image": "assets/img/project-accolade-image.png",
         "services": "Product Vision, Creative Direction, Motion Design, Product Design, Generative AI",
         "shape": "portrait",
         "slug": "accolade",
