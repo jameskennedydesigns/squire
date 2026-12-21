@@ -1,7 +1,8 @@
 // Light and dark. The page's colours are CSS tokens on :root (site.css, switched by html[data-theme]); what WebGL and
 // the canvases draw reads PAPER and isDark() here. A small script in index.html's head applies a saved choice before the
-// first paint. ⌘D / Ctrl+D goes dark, ⌘L / Ctrl+L goes light, and the header button shows whichever applies next.
-const KEY = 'squire-theme';
+// first paint; dark unless light was chosen. ⌘D / Ctrl+D goes dark, ⌘L / Ctrl+L goes light, and the header button shows
+// whichever applies next.
+const KEY = 'site-theme';
 const LIGHT = [245 / 255, 245 / 255, 247 / 255], DARK = [16 / 255, 16 / 255, 18 / 255];
 const root = document.documentElement;
 const listeners = new Set();
