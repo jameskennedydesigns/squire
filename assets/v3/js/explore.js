@@ -184,15 +184,37 @@ export function createExplore(stage, { open }) {
   const r0 = rng(99);
   const order = letters.map((el, i) => ({ el, at: i / letters.length * .55 + r0() * .45, on: false }));
 
-  // ---- the field: one piece per project (its cover, else its first picture, else its name on black), one block that
-  // repeats every way ----
-  const items = WORK.map(w => ({ src: w.pics[0] || '', slug: w.slug, title: w.title, year: w.year }));
+  // ---- the field: every picture of every case study, each once, in one block that wraps round every way. Dealt a
+  // project at a time (covers first), so a piece's neighbours come from other projects; the same file, or two files
+  // with the same still, shows once. A project with no pictures shows its name on black. ----
+  const items = (() => {
+    const out = [], seen = new Set(), most = Math.max(0, ...WORK.map(w => w.pics.length));
+    for (let i = 0; i < most; i++) for (const w of WORK) {
+      const src = w.pics[i]; if (!src) continue;
+      const m = thumb(src, 'l'), key = (m && (m.poster || m.url)) || src;
+      if (seen.has(src) || seen.has(key)) continue;
+      seen.add(src); seen.add(key);
+      out.push({ src, slug: w.slug, title: w.title, year: w.year });
+    }
+    WORK.forEach(w => { if (!out.some(o => o.slug === w.slug)) out.push({ src: '', slug: w.slug, title: w.title, year: w.year }); });
+    return out;
+  })();
+  const nProjects = Math.max(1, WORK.length);
   const tiles = [];
   let PW = 1, PH = 1, vw = 0, vh = 0, Z = 1;
   // the panel beside the numbers holds three rows of pieces, whole, edge to edge: the brands stack is dealt into
   // them row by row. Opened out, the field is seen Z times larger, so the screen is a piece and a half high.
   // The field is laid out at that opened-out size (so it stays sharp there) and seen smaller while it is the panel.
   const ROWS = 3;
+  // The most texture the whole block may be painted into: wide screens with a GPU that allows it get 8192 x 4096, so
+  // the opened-out pieces stay sharp now that every picture has its place; phones 4096 x 2048; the rest 4096 square.
+  // The block is laid out about as wide against high as this, so both ways get the same sharpness.
+  function texBudget() {
+    const max = gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 4096;
+    if (innerWidth < 700) return [Math.min(max, 4096), Math.min(max, 2048)];
+    if (max >= 8192 && innerWidth >= 1100) return [8192, 4096];
+    return [Math.min(max, 4096), Math.min(max, 4096)];
+  }
   function buildTiles() {
     vw = innerWidth; vh = innerHeight;
     const small = vw < 700, P = panel();
@@ -200,16 +222,29 @@ export function createExplore(stage, { open }) {
     const cw0 = P.w / cols0, ch0 = P.h / ROWS;
     Z = Math.max(1, Math.min(vh / (1.5 * ch0), vw / (1.6 * cw0)));
     const cw = cw0 * Z, ch = ch0 * Z, gap = (small ? 6 : 10) * Z, w = cw - gap, h = ch - gap;
-    // Rows of every project once each. Each row sits half a piece over from the one above, and the rows take turns
-    // starting a third of the way along the projects, so the panel's three rows show three different stretches of
-    // them: with enough projects (three times the pieces across, plus one) none shows twice at once.
-    const n = Math.max(1, items.length), shift = Math.round(n / 3);
-    const cols = n * Math.max(1, Math.ceil(Math.max(cols0 + 1, vw * 1.25 / cw) / n));
-    const perCol = 6 * Math.ceil(Math.max(ROWS + 1, Math.ceil(vh * 1.25 / ch)) / 6);   // the stagger repeats every 2 rows, the starts every 3
+    // The block's rows and columns: at least enough to fill the panel and the opened-out screen with some over, an
+    // even number of rows (every other row sits half a piece over, and the block must wrap onto itself), as
+    // wide against high as the texture it is painted into (texBudget), and as many pieces as there are pictures without going
+    // over: no picture shows twice. A column count that is a multiple of the projects is passed over, so a piece
+    // doesn't sit over another of its own project. Only with too few pictures to fill even that do they repeat.
+    const n = Math.max(1, items.length);
+    const minC = Math.max(cols0 + 1, Math.ceil(vw * 1.25 / cw)), minR = 2 * Math.ceil(Math.max(ROWS + 1, Math.ceil(vh * 1.25 / ch)) / 2);
+    const [bw, bh] = texBudget(), aim = bw / bh;
+    let cols = minC, perCol = minR, best = Infinity;
+    if (minC * minR <= n) {
+      for (let r = minR; r * minC <= n; r += 2) {
+        const c = Math.floor(n / r);
+        for (const cc of [c, c - 1]) {
+          if (cc < minC) continue;
+          const score = (n - cc * r) + 8 * Math.abs(Math.log(cc * cw / (r * ch) / aim)) + (cc % nProjects ? 0 : 3);
+          if (score < best) { best = score; cols = cc; perCol = r; }
+        }
+      }
+    }
     PW = cols * cw; PH = perCol * ch;
     const place = [];
     for (let r = 0; r < perCol; r++) for (let c = 0; c < cols; c++) {
-      const odd = r % 2, it = items[(c + (r % 3) * shift) % n] || { src: '', slug: '', title: '' };
+      const odd = r % 2, it = items[(r * cols + c) % n] || { src: '', slug: '', title: '' };
       const x = gap / 2 + (c + odd * .5) * cw, y = gap / 2 + r * ch;
       place.push({ it, m: pieceMedia(it.src), x, y, w, h, c });
       // the last piece of a shifted row runs past the block's edge: it shows again at the start of the row
@@ -271,9 +306,9 @@ export function createExplore(stage, { open }) {
   function paint() {
     if (!gl) return;
     // a power-of-two texture repeats and keeps its mipmaps, so the squeezed edges stay smooth
-    const most = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), vw < 700 ? 2048 : 4096);
+    const [bw, bh] = texBudget();
     const k = Math.min(devicePixelRatio || 1, 1.5);
-    const cw = Math.min(most, pot(PW * k)), ch = Math.min(most, pot(PH * k));
+    const cw = Math.min(bw, pot(PW * k)), ch = Math.min(bh, pot(PH * k));
     paintCanvas.width = cw; paintCanvas.height = ch;
     const sx = cw / PW, sy = ch / PH;
     const g = paintCanvas.getContext('2d');
