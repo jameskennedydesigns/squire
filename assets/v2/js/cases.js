@@ -4,7 +4,7 @@
 // Below it a 12-column band (year, services, summary), then pictures that open like a curtain and drift against the scroll,
 // set between the case study's words in rows of one, two or three, and the next project last, with a label that follows the
 // pointer. The wheel is smoothed. No pixel or glitch effects.
-import { PROJECTS, still, isVideo, BRAND, CASE } from './data.js';
+import { PROJECTS, still, isVideo, NAME, CASE } from './data.js';
 import { retryAsVideo } from './motion.js';
 import { reducedMotion } from './effects.js';
 
@@ -328,7 +328,7 @@ export function createCases(onBack, onOpen) {
     const gen = generation;
     page.hidden = false; root.scrollTop = 0; root.focus({ preventScroll: true });
     const p = PROJECTS.find(x => x.slug === page.dataset.case);
-    document.title = `${p.title} — ${BRAND}`;
+    document.title = `${p.title} — ${NAME}`;
     let k = 0;
     const tag = el => { el._k = k++; return el; };
     S = {

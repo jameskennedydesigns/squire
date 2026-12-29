@@ -1,7 +1,7 @@
 // The homepage: one pinned stage told through scroll. Every scene reads the same
 // eased scroll position T (in screen heights) and draws itself for it, so the
 // story can be scrubbed both ways. Project pages open over it (assets/v2/js/cases.js).
-import { t, BRAND, clamp, EDITING, imgSpec } from './content.js';
+import { t, BRAND, NAME, clamp, EDITING, imgSpec } from './content.js';
 import { createHero } from './hero.js';
 import { createDeck } from './deck.js';
 import { createList } from './list.js';
@@ -279,8 +279,8 @@ function closeProject(push = true) {
   if (push && !CV) history.pushState({}, '', '/');
   document.title = baseTitle;
 }
-// the tab's title: the brand (the Site Editor's nav wordmark) and the role; a project page puts its name first
-const baseTitle = `${BRAND} — Design Engineer`;
+// the tab's title: the name (the Site Editor's Name field); a project page puts its own name first
+const baseTitle = NAME;
 document.title = baseTitle;
 addEventListener('popstate', () => route(location.pathname, false));
 
