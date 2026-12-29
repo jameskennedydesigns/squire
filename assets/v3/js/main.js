@@ -277,9 +277,11 @@ function closeProject(push = true) {
   document.documentElement.classList.remove('locked');
   scrollTo({ top: savedY, behavior: 'instant' });
   if (push && !CV) history.pushState({}, '', '/');
-  document.title = `${BRAND} — ${document.title.split(' — ').pop()}`;
+  document.title = baseTitle;
 }
-const baseTitle = document.title;
+// the tab's title: the brand (the Site Editor's nav wordmark) and the role; a project page puts its name first
+const baseTitle = `${BRAND} — Design Engineer`;
+document.title = baseTitle;
 addEventListener('popstate', () => route(location.pathname, false));
 
 function route(path, first) {
