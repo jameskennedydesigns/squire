@@ -29,11 +29,28 @@ export function mediaHTML(m, alt = '') {
     : `<img src="${esc(m.url)}" alt="${esc(alt)}" decoding="async" draggable="false">`;
 }
 
-// Each project's pictures: its cover first, then its gallery.
-export const WORK = PROJECTS.map(p => ({
-  slug: p.slug, title: p.title, year: p.year,
-  pics: [p.cover, ...p.media].filter(Boolean)
-}));
+// Each project's pictures: its cover first, then its gallery in the order it is laid out on the case study (as
+// placed in the Site Editor), so its strongest moments come first. A file used twice (a cover that is also in the
+// gallery, one clip in two slots) is listed once.
+const same = src => still(src, 'l') || clipOf(src) || src;
+export const WORK = PROJECTS.map(p => {
+  const seen = new Set(), pics = [];
+  for (const src of [p.cover, ...p.media]) { if (!src || seen.has(src) || seen.has(same(src))) continue; seen.add(src); seen.add(same(src)); pics.push(src); }
+  return { slug: p.slug, title: p.title, year: p.year, pics };
+});
+// Every project's pictures in one line, each once: every cover first, then every project's second picture, and so
+// on, so the opening moments of the work lead and neighbours come from different projects. The hero's sheets, the
+// wall, the brands stack and the explore gallery all draw from it in order, so none of them repeats a picture.
+export const SHOWCASE = (() => {
+  const out = [], seen = new Set(), most = Math.max(0, ...WORK.map(w => w.pics.length));
+  for (let i = 0; i < most; i++) for (const w of WORK) {
+    const src = w.pics[i];
+    if (!src || seen.has(same(src))) continue;
+    seen.add(same(src));
+    out.push({ src, slug: w.slug, title: w.title, year: w.year });
+  }
+  return out;
+})();
 // The Site Editor's slot for a project picture: '@pimg:cover' or '@pimg:galleryN' (the project's own field), so every
 // card, tile and piece on the canvas can be clicked to replace the picture it shows.
 export function imgSpec(slug, src) {
@@ -48,15 +65,10 @@ export const cvImg = (slug, src) => {
   const s = imgSpec(slug, src);
   return s ? ` data-cv-p="${esc(slug)}" data-cv-img="${s}"` : '';
 };
-// Dealt round-robin so neighbours come from different projects; covers first.
+// The first rounds of the showcase: round 1 is every cover, round 2 every project's second picture, and so on.
 export function deal(round = Infinity) {
-  const out = [];
-  for (let i = 0; i < round; i++) {
-    let any = false;
-    WORK.forEach(w => { if (w.pics[i]) { out.push({ src: w.pics[i], slug: w.slug, title: w.title }); any = true; } });
-    if (!any) break;
-  }
-  return out;
+  const rank = new Map(WORK.map(w => [w.slug, w.pics]));
+  return SHOWCASE.filter(x => (rank.get(x.slug) || []).indexOf(x.src) < round);
 }
 // the one card size the brands stack and the gallery's pieces share, so a card dealt into the gallery is its piece
 export function cardSize(vw) { const w = Math.round(clamp(vw * .17, 150, 230)); return { w, h: Math.round(w * 4 / 3) }; }

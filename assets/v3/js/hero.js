@@ -1,7 +1,7 @@
 // Hero + startups: project covers drift in a ring around the headline, gather
 // into a turning carousel as you scroll, then lie down as a tilted wall beside
 // the startups copy, and finally lift away.
-import { t, lines, esc, thumb, mediaHTML, deal, COVERS, rng, clamp, lerp, span, ease, EDITING } from './content.js';
+import { t, lines, esc, thumb, mediaHTML, SHOWCASE, rng, clamp, lerp, span, ease, EDITING } from './content.js';
 
 const D = Math.PI / 180;
 // every card's transform has the same shape, so any two layouts can be blended
@@ -30,12 +30,11 @@ export function createHero(stage, { open, cards: withCards = true }) {
   // ---- cards: covers first, then the rest of the work ----
   const small = innerWidth < 700;
   const N = withCards ? (small ? 22 : 36) : 0;
-  let pool = [...COVERS, ...deal().filter(x => !COVERS.some(c => c.src === x.src))];
-  if (!pool.length) pool = [{ src: '', slug: '', title: '' }];
+  const pool = SHOWCASE.length ? SHOWCASE : [{ src: '', slug: '', title: '' }];
   const cards = [];
   for (let i = 0; i < N; i++) {
-    // the hero ring is all covers; the wall mixes in gallery pieces
-    const item = i % 2 === 0 || pool.length <= COVERS.length ? COVERS[(i >> 1) % Math.max(1, COVERS.length)] || pool[i % pool.length] : pool[(COVERS.length + (i >> 1)) % pool.length];
+    // the showcase in order, every picture once: the covers first, then the rest of the work
+    const item = pool[i % pool.length];
     const el = document.createElement('a');
     el.className = 'card';
     const m = thumb(item.src, 's');

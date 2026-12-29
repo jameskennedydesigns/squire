@@ -5,7 +5,7 @@
 // towards the edges into split-colour rays, the way light does through glass.
 // A fast throw draws them out along the way it goes.
 // Without WebGL (and in the Site Editor's Edit mode) the same field shows flat.
-import { t, lines, esc, thumb, mediaHTML, WORK, rng, clamp, lerp, span, EDITING, cvImg, clipOf } from './content.js';
+import { t, lines, esc, thumb, mediaHTML, WORK, SHOWCASE, rng, clamp, lerp, span, EDITING, cvImg, clipOf } from './content.js';
 import { PAPER } from './theme.js';
 const smooth = v => v * v * (3 - 2 * v);
 
@@ -187,18 +187,8 @@ export function createExplore(stage, { open }) {
   // ---- the field: every picture of every case study, each once, in one block that wraps round every way. Dealt a
   // project at a time (covers first), so a piece's neighbours come from other projects; the same file, or two files
   // with the same still, shows once. A project with no pictures shows its name on black. ----
-  const items = (() => {
-    const out = [], seen = new Set(), most = Math.max(0, ...WORK.map(w => w.pics.length));
-    for (let i = 0; i < most; i++) for (const w of WORK) {
-      const src = w.pics[i]; if (!src) continue;
-      const m = thumb(src, 'l'), key = (m && (m.poster || m.url)) || src;
-      if (seen.has(src) || seen.has(key)) continue;
-      seen.add(src); seen.add(key);
-      out.push({ src, slug: w.slug, title: w.title, year: w.year });
-    }
-    WORK.forEach(w => { if (!out.some(o => o.slug === w.slug)) out.push({ src: '', slug: w.slug, title: w.title, year: w.year }); });
-    return out;
-  })();
+  const items = [...SHOWCASE];
+  WORK.forEach(w => { if (!items.some(o => o.slug === w.slug)) items.push({ src: '', slug: w.slug, title: w.title, year: w.year }); });
   const nProjects = Math.max(1, WORK.length);
   const tiles = [];
   let PW = 1, PH = 1, vw = 0, vh = 0, Z = 1;

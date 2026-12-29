@@ -12,7 +12,7 @@
 //
 // Every card's bend and flutter also follows how fast it moves (paper), on top of the pose it is given.
 import { createStage, E } from './gl/stage.js';
-import { thumb, COVERS, deal, WORK, clamp, lerp, rng, isVideo, cardSize } from './content.js';
+import { thumb, SHOWCASE, WORK, clamp, lerp, rng, isVideo, cardSize } from './content.js';
 import { clipOf } from '../../v2/js/data.js';
 import { onTheme } from './theme.js';
 
@@ -92,15 +92,11 @@ export function createDeck(stageEl, { open, still = false }) {
     if (pic && typeof pic === 'object') srcOf.set(pic, src);
     return { pic, aspect: m.w && m.h ? m.w / m.h : .75 };
   };
-  let pool = [...COVERS, ...deal().filter(x => !COVERS.some(c => c.src === x.src))];
-  if (!pool.length) pool = [{ src: '', slug: '', title: '' }];
-  // the hero's sheets alternate covers and other pieces of the work
-  const heroPool = [];
-  for (let i = 0; i < Math.max(pool.length, COVERS.length * 2); i++) {
-    const it = i % 2 === 0 && COVERS.length ? COVERS[(i >> 1) % COVERS.length] : pool[(COVERS.length + (i >> 1)) % pool.length];
-    heroPool.push({ ...it, ...picOf(it.src, 's') });
-  }
-  const wallPool = pool.map(it => ({ ...it, ...picOf(it.src, 's') }));
+  // The hero's sheets come in the showcase's order, every picture once (the covers first): the sheets in the air at any
+  // one time are always different pictures. The wall is filled from the same pictures, so a picture on the wall is
+  // never one that landed there too.
+  const pool = SHOWCASE.length ? SHOWCASE : [{ src: '', slug: '', title: '' }];
+  const heroPool = pool.map(it => ({ ...it, ...picOf(it.src, 's') }));
   // a project with no pictures yet gets cards with its name set on them
   const titled = [];
   function titleCards(w, n = 4) {
@@ -135,8 +131,23 @@ export function createDeck(stageEl, { open, still = false }) {
     });
   }
   document.fonts?.ready.then(() => titled.forEach(d => d()));
-  const ringPics = WORK.map(w => w.pics.length ? w.pics.map(src => ({ src, slug: w.slug, ...picOf(src, 'l', true) })) : titleCards(w));
-  const stackPool = (COVERS.length ? COVERS : pool).slice(0, 9).map(it => ({ ...it, ...picOf(it.src, 'l') }));
+  // the projects' carousels: twelve cards round a ring (laid out below)
+  const RING = { count: 12, fill: .7, wide: .94, high: .9, tip: 12 * D, roll: 8 * D, round: 16, B: 1000 };
+  // A project's carousel: its first twelve pictures (its strongest, as ordered on the case study), each once. A project
+  // with fewer than twelve gets cards with its name set on them in the spaces, spread round the ring, rather than a
+  // picture twice or another project's work.
+  const ringPics = WORK.map(w => {
+    const real = w.pics.slice(0, RING.count).map(src => ({ src, slug: w.slug, ...picOf(src, 'l', true) }));
+    if (!real.length) return titleCards(w);
+    const gaps = RING.count - real.length;
+    if (gaps <= 0) return real;
+    const names = titleCards(w, gaps), at = new Set(names.map((_, i) => Math.floor((i + .5) * RING.count / gaps)));
+    const out = [];
+    for (let j = 0, r = 0, n = 0; j < RING.count; j++) out.push(at.has(j) && n < names.length ? names[n++] : real[r++] || names[n++]);
+    return out;
+  });
+  const stackPool = pool.slice(0, 9).map(it => ({ ...it, ...picOf(it.src, 'l') }));
+  const firstRing = new Set((ringPics[0] || []).map(r => r.src).filter(Boolean));
 
   // ---- the frame ----
   let W = innerWidth, H = innerHeight, small = W < 700, vi = 1, R = 200, A = 70, M = 325;
@@ -299,9 +310,25 @@ export function createDeck(stageEl, { open, still = false }) {
       if (lo > hi) continue;
       const count = Math.ceil((hi - lo + 2 * pitch) / pitch), row = rows.length;
       rows.push({ r, middle: (lo + hi) / 2, length: count * pitch, count, way: ((r % 2) + 2) % 2 ? -1 : 1 });
-      for (let k = 0; k < count; k++) slots.push({ row, k, item: wallPool[(Math.imul(r + 101, 7) + k * 3 + 1000) % wallPool.length] });
+      for (let k = 0; k < count; k++) slots.push({ row, k, item: heroPool[0] });
     }
     wall = { size, pitch, rise, rows, slots, w: size * WALL.shape, h: size };
+    fillWall(slots.map((_, i) => i), new Set());
+  }
+  // Pictures for the given slots, each a different one and none of those in use: the slots that show (now, or once
+  // the rows slide) take the showcase's first pictures, nearest the middle of the frame first; only slots that never
+  // come into view would take a picture again, and only if there were more slots than pictures.
+  function fillWall(idx, used) {
+    const cam = wallCam(1), mid = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+    const score = i => {
+      const s = S.project(slotAt(i, .5), cam);
+      return (slotSeen(i, 0) || slotSeen(i, 1) ? 0 : 1e9) + Math.hypot(s[0] - mid[0], s[1] - mid[1]);
+    };
+    const order = idx.map(i => [i, score(i)]).sort((a, b) => a[1] - b[1]).map(a => a[0]);
+    // the first project's carousel pictures are kept for its carousel: the wall turns into it
+    const free = heroPool.filter(it => !used.has(it.pic) && !firstRing.has(it.src));
+    const from = free.length ? free : heroPool;
+    order.forEach((i, k) => { wall.slots[i].item = from[k % from.length]; });
   }
   function slotAt(i, slide) {
     const sl = wall.slots[i], row = wall.rows[sl.row];
@@ -376,6 +403,17 @@ export function createDeck(stageEl, { open, still = false }) {
       g.src.push({ key: 'd' + j, pic: it.pic, slug: it.slug, at: [sx / l * edge, sy / l * edge, 0], q: qm(qa(Z, Math.atan2(sy, sx) - PI / 2), qa(X, -.4)), w, h, bend: .2, axis: 0, flutter: .03, phase: j, corner: .03, alpha: 1 });
       g.key.push('d' + j);
     }
+    // A card that lands showing one of the first project's carousel pictures lands on one of the slots that fly into
+    // that carousel, so the picture goes on into the carousel and is never on the wall and in the carousel at once.
+    const flyers = new Set(pickRing(1).slice(0, RING.count));
+    const ringy = j => firstRing.has(srcOf.get(g.src[j].pic));
+    for (let j = 0; j < g.u; j++) {
+      if (!ringy(j) || g.lands[j] < 0 || flyers.has(g.lands[j])) continue;
+      const k = [...Array(g.u).keys()].find(k => !ringy(k) && flyers.has(g.lands[k]));
+      if (k !== undefined) [g.lands[j], g.lands[k]] = [g.lands[k], g.lands[j]];
+    }
+    // the wall's other slots: pictures that are on none of the cards landing on it
+    fillWall(g.rest, new Set(g.src.map(c => c.pic)));
   }
   let castAt = -1;
   // a card of the carousel, as it is at progress p
@@ -457,7 +495,6 @@ export function createDeck(stageEl, { open, still = false }) {
   }
 
   // ======== the projects' carousels ========
-  const RING = { count: 12, fill: .7, wide: .94, high: .9, tip: 12 * D, roll: 8 * D, round: 16, B: 1000 };
   const ringTurn = qm(qa(Z, RING.roll), qa(X, RING.tip));
   const ringCard = RING.fill * 2 * PI * RING.B / RING.count;
   let ringBack = 3000;
@@ -623,7 +660,17 @@ export function createDeck(stageEl, { open, still = false }) {
     const q = clamp((T - tl.over.start) / (tl.over.end - tl.over.start));
     const slide = 1;
     if (castAt < 0) { cast(); castAt = 1; }
-    if (!overPick || overPick.w !== wall) overPick = { w: wall, order: pickRing(slide) };
+    if (!overPick || overPick.w !== wall) {
+      // the cards that fly into the carousel: one already showing a picture of the carousel takes that picture's place
+      // in it, so it turns over to the same picture; the rest fill the other places nearest first
+      const near = pickRing(slide), fly = near.slice(0, RING.count), into = Array(RING.count).fill(-1), left = [];
+      const lands = new Map(gather.lands.map((s, j) => [s, j]));
+      const srcAt = s => { const j = lands.get(s); return srcOf.get(j !== undefined ? gather.src[j].pic : wall.slots[s].item.pic); };
+      const ringSrc = (ringPics[0] || []).map(r => r.src);
+      fly.forEach(s => { const m = ringSrc.indexOf(srcAt(s)); if (m >= 0 && into[m] < 0) into[m] = s; else left.push(s); });
+      for (let m = 0; m < into.length; m++) if (into[m] < 0) into[m] = left.shift();
+      overPick = { w: wall, order: [...into.filter(s => s !== undefined), ...near.slice(RING.count)] };
+    }
     const order = overPick.order;
     // the frame opens, the lens comes back, and the camera turns to the field
     const open = inout(q / .4), lensK = inout(q / .7);
@@ -676,7 +723,9 @@ export function createDeck(stageEl, { open, still = false }) {
       // the change from one project to the next is a wave around the ring: each card turns over and shows the next
       let turned = 0, extra = 0, lift = 0;
       for (let b = 1; b < n; b++) {
-        const g = clamp((pos - b + .22) / .44);
+        // the wave runs over a short stretch about the change of name, so a carousel shows one project's work all the
+        // rest of the way
+        const g = clamp((pos - b + .1) / .2);
         const gj = sept((g - .45 * j / (RING.count - 1)) / .55);
         turned += gj; extra += quint(g) * (2 * PI / RING.count) * 2; lift += Math.sin(PI * g);
       }
@@ -738,6 +787,17 @@ export function createDeck(stageEl, { open, still = false }) {
     const m0 = (N - 1) / 2;
     const count = Math.max(RING.count, N);
     const D0 = dealStart(B), win = deals ? sk.places.win : null;
+    // which place in the stack each card takes: the ring's cards the places from the top, the spare ones from the
+    // bottom; but a ring card showing a picture the stack also holds takes that picture's place, so it turns over to
+    // the same picture and the picture is never on two cards at once
+    const sN0 = Math.max(0, N - RING.count), asg = [], who = new Map();
+    for (let j = 0; j < N; j++) { asg[j] = j >= RING.count ? N - 1 - j : sN0 + j; who.set(asg[j], j); }
+    for (let j = 0; j < Math.min(RING.count, N); j++) {
+      const s = ringItem(n - 1, j).src, at = s ? stack.findIndex(x => x.src === s) : -1;
+      if (at < 0 || at === asg[j]) continue;
+      const o = who.get(at), mine = asg[j];
+      asg[j] = at; asg[o] = mine; who.set(at, j); who.set(mine, o);
+    }
     for (let j = 0; j < count; j++) {
       const from0 = ringPose(j % RING.count, time, listTurn()), from = { ...from0, q: qm(from0.q, qa(Y, PI * n)) };
       const fromPic = ringItem(n - 1, j % RING.count).pic;
@@ -752,8 +812,8 @@ export function createDeck(stageEl, { open, still = false }) {
       }
       // the deck from the bottom (d): the cards past the ring's twelve wait at the very bottom from the start, then the
       // ring's own. It is dealt from the bottom, so the card dealt d-th lies d-th from the bottom and holds that place
-      const spare = j >= RING.count, sN = Math.max(0, N - RING.count);
-      const d = spare ? N - 1 - j : sN + j;
+      const spare = j >= RING.count;
+      const d = asg[j];
       const it = stack[d];
       // the stack's own place, in front at the middle, seen through the camera as it turns back to the middle
       const m = d - m0, ang = (m * 4.2 * fan + Math.sin(time * .5 + j) * .6) * D;
