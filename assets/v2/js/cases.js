@@ -7,6 +7,7 @@
 import { PROJECTS, still, isVideo, NAME, CASE } from './data.js';
 import { retryAsVideo } from './motion.js';
 import { reducedMotion } from './effects.js';
+import { play } from '../../v3/js/play.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const arrow = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -170,14 +171,14 @@ export function createCases(onBack, onOpen) {
   root.insertAdjacentHTML('beforeend', `<div class="cp-cursor" aria-hidden="true"><span data-cv="scenes.case.view">${esc(CASE.view)}</span></div>`);
   const cursor = root.querySelector('.cp-cursor');
   const animate = !EDITING && !reducedMotion.matches;
-  // videos follow the visitor's own reduced-motion setting, so they also play in the Site Editor's Edit mode
-  const stillVideos = matchMedia('(prefers-reduced-motion: reduce)');
+  // The work's videos play while they are on screen, also with reduced motion turned on (they are the work, muted
+  // and looping, not page animation) and in the Site Editor's Edit mode.
   const visibleVideos = new Set();
   let active = false, generation = 0, raf = 0, observer, warm, animations = [];
   let S = null;              // the open page's parts and measurements
 
   const media = () => root.querySelectorAll('video').forEach(v => {
-    if (active && !stillVideos.matches && !document.hidden && visibleVideos.has(v)) { if (!v.src) { v.src = v.dataset.src; v.load(); } v.play().catch(() => {}); }
+    if (active && !document.hidden && visibleVideos.has(v)) { if (!v.src) { v.src = v.dataset.src; v.load(); } play(v); }
     else v.pause();
   });
   const wakeMedia = block => {
@@ -394,7 +395,6 @@ export function createCases(onBack, onOpen) {
     if (e.target.closest('.case-back,.case-return')) { e.preventDefault(); onBack(); }
   });
   document.addEventListener('visibilitychange', media);
-  stillVideos.addEventListener?.('change', media);
   // an upload that isn't a picture (no file extension in the editor) plays as a video
   retryAsVideo(root, v => {
     const box = v.closest('.cp-m');

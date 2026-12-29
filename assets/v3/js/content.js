@@ -1,6 +1,7 @@
 // What the scenes show, read through the same helpers as the project pages
 // (assets/v2/js/data.js): every text is a field in fields.js, edited in the Site Editor.
 import { t, image, still, stillSize, isVideo, isGif, clipOf, PROJECTS, NAME, BRAND, EMAIL, SOCIALS } from '../../v2/js/data.js';
+import { play } from './play.js';
 
 export { t, image, PROJECTS, NAME, BRAND, EMAIL, SOCIALS, isVideo, clipOf };
 export const lines = key => t(key).split('\n').map(s => s.trim()).filter(Boolean);
@@ -88,7 +89,7 @@ export const span = (T, a, b, fn = ease) => fn(clamp((T - a) / (b - a)));
 
 // ---- the clips' player: one observer for every clip mediaHTML makes ----
 const seen = new Set();
-const playIf = v => { if (seen.has(v) && !document.hidden && v.isConnected) { if (!v.getAttribute('src')) v.src = v.dataset.src; v.play().catch(() => {}); } else if (!v.paused) v.pause(); };
+const playIf = v => { if (seen.has(v) && !document.hidden && v.isConnected) { if (!v.getAttribute('src')) v.src = v.dataset.src; play(v); } else if (!v.paused) v.pause(); };
 const lazyIO = window.IntersectionObserver ? new IntersectionObserver(es => es.forEach(e => {
   if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target);
   playIf(e.target);

@@ -6,6 +6,7 @@
 // A fast throw draws them out along the way it goes.
 // Without WebGL (and in the Site Editor's Edit mode) the same field shows flat.
 import { t, lines, esc, thumb, mediaHTML, WORK, SHOWCASE, rng, clamp, lerp, span, EDITING, cvImg, clipOf } from './content.js';
+import { play, moved as clipMoved } from './play.js';
 import { PAPER } from './theme.js';
 const smooth = v => v * v * (3 - 2 * v);
 
@@ -256,8 +257,6 @@ export function createExplore(stage, { open }) {
       if (!clips.has(src)) {
         const v = document.createElement('video');
         v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'none'; v.setAttribute('aria-hidden', 'true'); v.src = c;
-        v.fresh = true;
-        if (v.requestVideoFrameCallback) { const tick = () => { v.fresh = true; v.requestVideoFrameCallback(tick); }; v.requestVideoFrameCallback(tick); }
         clips.set(src, v);
       }
       return m.video ? (m.poster ? { ...m, url: m.poster, video: false } : m) : m;
@@ -497,7 +496,7 @@ export function createExplore(stage, { open }) {
   function playClips() {
     if (!clips.size || veiledNow()) return;
     clearTimeout(idle); idle = setTimeout(() => clips.forEach(v => v.pause()), 400);
-    clips.forEach(v => { if (v.paused) v.play().catch(() => {}); });
+    clips.forEach(v => { if (v.paused) play(v); });
     const now = performance.now();
     if (now - clipAt < 40) return;
     clipAt = now;
@@ -507,7 +506,8 @@ export function createExplore(stage, { open }) {
     const cw = paintCanvas.width, ch = paintCanvas.height, sx = cw / PW, sy = ch / PH;
     let drawn = false;
     gl.bindTexture(gl.TEXTURE_2D, texObj);
-    const fresh = new Set(); clips.forEach(v => { if (v.fresh) { fresh.add(v); v.fresh = !v.requestVideoFrameCallback; } });
+    // the clips that have moved on since they were last drawn (read once each, however many places show them)
+    const fresh = new Set(); clips.forEach(v => { if (clipMoved(v, 'ex')) fresh.add(v); });
     for (const p of tiles) {
       const v = clips.get(p.it.src);
       if (!v || !fresh.has(v) || v.readyState < 2 || !v.videoWidth || !near(p.x, p.w, 0, PW) || !near(p.y, p.h, 1, PH)) continue;
@@ -572,7 +572,7 @@ export function createExplore(stage, { open }) {
         const card = document.createElement('div');
         card.className = 'eb-card';
         card.style.cssText = `left:${l.toFixed(1)}px;top:${t.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px`;
-        for (const m of (els[j] ? [...els[j].children] : [])) { const c = m.cloneNode(true); card.append(c); if (c.tagName === 'VIDEO') { c.removeAttribute('data-lazy'); if (!c.getAttribute('src') && c.dataset.src) c.src = c.dataset.src; c.muted = true; c.play().catch(() => {}); } }
+        for (const m of (els[j] ? [...els[j].children] : [])) { const c = m.cloneNode(true); card.append(c); if (c.tagName === 'VIDEO') { c.removeAttribute('data-lazy'); if (!c.getAttribute('src') && c.dataset.src) c.src = c.dataset.src; play(c); } }
         backEl.append(card);
         const dx = l + w / 2 - cx, dy = t + h / 2 - cy, d = Math.hypot(dx, dy);
         if (j === i && d < 2) {

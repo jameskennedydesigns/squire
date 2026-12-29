@@ -7,6 +7,7 @@
 // -z, so a point at depth z is seen E / (E - z) times its size. The camera can zoom
 // (a longer lens) and shift (in screen pixels).
 import { PAPER } from '../theme.js';
+import { play, moved } from '../play.js';
 
 export const E = 1000;
 const GRID = 18;
@@ -384,8 +385,6 @@ export function createStage(canvas, { still = false } = {}) {
       v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
       v.src = still ? url.replace(/#.*$/, '') + '#t=0.1' : url;
       v.addEventListener('loadeddata', () => { t.aspect = v.videoWidth / Math.max(1, v.videoHeight) || 1; t.ready = true; });
-      // a new frame is uploaded only when the clip has one (a 30 fps clip on a 120 Hz screen: a quarter of the uploads)
-      if (v.requestVideoFrameCallback) { t.rvfc = true; const tick = () => { t.fresh = true; v.requestVideoFrameCallback(tick); }; v.requestVideoFrameCallback(tick); }
       t.el = v; t.loaded = 2;
     };
     t.loaded = 0;
@@ -412,10 +411,12 @@ export function createStage(canvas, { still = false } = {}) {
     if (t.loaded < 2) t.load();
     const v = t.el;
     t.shown = frameNo;
-    if (v.paused && !still) { const p = v.play(); if (p && p.catch) p.catch(() => {}); playing.add(t); }
+    if (v.paused && !still) { play(v); playing.add(t); }
     if (!t.ready || v.readyState < 2 || t.fed === frameNo) return;
-    if (t.live && t.rvfc && !t.fresh) return;
-    t.fed = frameNo; t.fresh = false;
+    // a new frame is uploaded only when the clip has moved on (a 30 fps clip on a 120 Hz screen: a quarter of the
+    // uploads); a clip that should be playing and has stopped is started again
+    if (!moved(v, 'gl') && t.live) return;
+    t.fed = frameNo;
     gl.bindTexture(gl.TEXTURE_2D, t.tex);
     try {
       if (!t.live) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); t.live = true; }
