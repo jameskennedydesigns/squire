@@ -96,7 +96,9 @@ export function createDeck(stageEl, { open, still = false }) {
   // one time are always different pictures. The wall is filled from the same pictures, so a picture on the wall is
   // never one that landed there too.
   const pool = SHOWCASE.length ? SHOWCASE : [{ src: '', slug: '', title: '' }];
-  const heroPool = pool.map(it => ({ ...it, ...picOf(it.src, 's') }));
+  // a clip plays on its sheet, on the wall and in the carousels alike (its still shows until it has a frame): the
+  // renderer plays only the clips on cards big enough to see on the screen
+  const heroPool = pool.map(it => ({ ...it, ...picOf(it.src, 's', true) }));
   // a project with no pictures yet gets cards with its name set on them
   const titled = [];
   function titleCards(w, n = 4) {

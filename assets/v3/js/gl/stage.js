@@ -384,7 +384,9 @@ export function createStage(canvas, { still = false } = {}) {
       v.muted = true; v.loop = true; v.playsInline = true; v.preload = still ? 'metadata' : 'auto'; v.crossOrigin = 'anonymous';
       v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
       v.src = still ? url.replace(/#.*$/, '') + '#t=0.1' : url;
-      v.addEventListener('loadeddata', () => { t.aspect = v.videoWidth / Math.max(1, v.videoHeight) || 1; t.ready = true; });
+      v.addEventListener('loadeddata', () => { t.aspect = v.videoWidth / Math.max(1, v.videoHeight) || 1; t.ready = true; fetching.delete(t); });
+      v.addEventListener('error', () => fetching.delete(t));
+      fetching.set(t, performance.now());
       t.el = v; t.loaded = 2;
     };
     t.loaded = 0;
@@ -407,16 +409,61 @@ export function createStage(canvas, { still = false } = {}) {
     for (const t of playing) if (frameNo - t.shown > 20) { t.el.pause(); playing.delete(t); }
   }
   let frameNo = 0;
+  // Which clips play this frame: those on a card that is on the screen (inside its cut, if it has one) and big enough
+  // to see, the biggest first, up to as many as the device decodes comfortably at once: the clips are about 560 x 420,
+  // so 24 together cost a phone about what one 1080p video does (a phone's wall shows at most about 21); past that a
+  // card keeps its still or the frame it last showed. A clip on a small card is uploaded at most about 30 times a second.
+  const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700;
+  const MAX_LIVE = phone ? 24 : 40, MIN_SIDE = 24, SMALL_SIDE = 160;
+  function onScreen(c, cam) {
+    const k = cam.zoom * E / Math.max(1, E - c.at[2]);
+    const w = c.w * k, h = c.h * k;
+    if (Math.min(w, h) < MIN_SIDE) return 0;
+    // a card bent round the ring is drawn away from its own place: counted as on the screen
+    if (!c.tube) {
+      const x = W / 2 + k * c.at[0] + cam.x, y = H / 2 - k * c.at[1] + cam.y, r = .6 * Math.hypot(w, h);
+      const b = c.box || [0, 0, W, H];
+      if (x + r < Math.max(0, b[0]) || x - r > Math.min(W, b[2]) || y + r < Math.max(0, b[1]) || y - r > Math.min(H, b[3])) return 0;
+    }
+    return w * h;
+  }
+  function liveClips(cards, cam) {
+    const seen = new Map();
+    for (const c of cards) {
+      const t = c.pic;
+      if (!t || !t.video || !(c.alpha > .003)) continue;
+      // held still (the Site Editor's edit mode) a clip with a still shows the still; one without shows its first frame
+      if (still && t.poster) continue;
+      const a = onScreen(c, cam);
+      if (a > (seen.get(t) || 0)) seen.set(t, a);
+    }
+    const live = new Set(), now = performance.now();
+    for (const [t, a] of [...seen].filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, MAX_LIVE)) {
+      live.add(t); t.small = Math.sqrt(a) < SMALL_SIDE;
+      if (t.loaded >= 2) continue;
+      // the still first: a clip is fetched once its still is on the card (or has not come in 1.5 s), and only a few
+      // at a time, the biggest cards first, so the stills on the screen are never held up behind the clips
+      if (!t.loaded) { t.load(true); t.waitFrom = now; }
+      if (t.poster && !t.painted && now - (t.waitFrom || 0) < 1500) continue;
+      // a clip that has not come in 6 s gives its turn up (it goes on loading)
+      for (const [f, at] of fetching) if (now - at > 6000) fetching.delete(f);
+      if (fetching.size < FETCH_AT_ONCE || still) t.load();
+    }
+    return live;
+  }
+  const fetching = new Map(), FETCH_AT_ONCE = 6;
   function feedVideo(t) {
-    if (t.loaded < 2) t.load();
+    if (t.loaded < 2) return;
     const v = t.el;
     t.shown = frameNo;
     if (v.paused && !still) { play(v); playing.add(t); }
     if (!t.ready || v.readyState < 2 || t.fed === frameNo) return;
+    const now = performance.now();
+    if (t.small && t.live && now - (t.fedAt || 0) < 30) return;
     // a new frame is uploaded only when the clip has moved on (a 30 fps clip on a 120 Hz screen: a quarter of the
     // uploads); a clip that should be playing and has stopped is started again
     if (!moved(v, 'gl') && t.live) return;
-    t.fed = frameNo;
+    t.fed = frameNo; t.fedAt = now;
     gl.bindTexture(gl.TEXTURE_2D, t.tex);
     try {
       if (!t.live) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); t.live = true; }
@@ -476,12 +523,13 @@ export function createStage(canvas, { still = false } = {}) {
     const R = fx.ring || { R: 1, a: 1, z: 0 };
     gl.uniform3f(P.u.uRing, R.R, R.a, R.z);
     let lastBox = null;
+    const live = liveClips(cards, cam);
     for (const c of cards) {
       if (!(c.alpha > .003)) continue;
       const t = c.pic;
       if (t) { t.wanted = true; if (t.upload) t.upload(); }
-      if (t && t.video) feedVideo(t);
-      else if (t && !t.loaded && t.load) t.load();
+      if (t && t.video && live.has(t)) feedVideo(t);
+      else if (t && !t.loaded && t.load) t.load(t.video);
       gl.bindTexture(gl.TEXTURE_2D, t ? t.tex : null);
       gl.uniform1f(P.u.uHasTex, t && (t.ready || t.painted) ? 1 : 0);
       // the picture cut to fill the card's shape
