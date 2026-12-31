@@ -27,7 +27,9 @@ function timeline() {
   const hero = 3, over = { start: 4.32, end: 6.32 };
   const list = { start: 5.85, per: .8 };
   list.end = list.start + .25 + Math.max(1, n) * list.per;
-  const brands = { start: list.end + .35, end: list.end + 2.55 };
+  // the last carousel turns into the brands stack only once the list has let go of the last name
+  const brands = { start: list.end + .45, end: list.end + 2.65 };
+  list.release = brands.start - .45;
   const numbers = brands.end - .05;
   const expand = numbers + 1.45;
   // the work gets room to be dragged about, then a full screen to clear before the phone comes

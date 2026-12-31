@@ -699,9 +699,10 @@ export function createDeck(stageEl, { open, still = false }) {
         st.cards.push({ key: 'r' + k, pic: f.turned ? it.pic : pic, slug: WORK[0]?.slug || slug, at: f.at, q: f.q, w: lerp(home.w, to.w, e), h: lerp(home.h, to.h, e), bend: lerp(0, to.bend, e), axis: 0, corner: lerp(WALL.corner, .02, e), alpha: 1, box: i > .35 ? null : clip });
       } else {
         // the rest stay a wall as it pulls back, then slide off it and out past the frame's edge like sheets
-        // blown off a table, the far side first: none of them fades
+        // blown off a table, the far side first: none of them fades. All are gone before the list shows the first
+        // project's name (about three quarters of the way), so no other work is about while its carousel is named
         const far = Math.min(1, (rank - RING.count) / Math.max(1, order.length - RING.count));
-        const t0 = .22 + .3 * far, i = clamp((q - t0) / .45);
+        const t0 = .2 + .2 * far, i = clamp((q - t0) / .34);
         if (i >= 1) return;
         const sp = S.project(home.at, st.cam), mid = [W / 2 + fieldMiddle()[0], H / 2 + fieldMiddle()[1]];
         let dx = sp[0] - mid[0], dy = -(sp[1] - mid[1]); const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
@@ -715,28 +716,48 @@ export function createDeck(stageEl, { open, still = false }) {
 
   // ---- the projects ----
   const listTurn = () => quint(1) * (2 * PI / RING.count) * 2 * Math.max(0, WORK.length - 1);
+  // a ring card's picture changes as the list's name does (at the very place in the scroll), and the card is edge-on
+  // to the eye at that moment: how far round (0..PI) its turn must be to be edge-on, from where it is now
+  const sevenInv = y => { let lo = 0, hi = 1; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (sept(m) < y) lo = m; else hi = m; } return (lo + hi) / 2; };
+  function edgeAt(at, q0) {
+    const v = [-at[0], -at[1], E - at[2]], a = dot(qv(q0, Z), v), c = dot(qv(q0, X), v);
+    // facing(phi) = a cos(phi) + c sin(phi): its one zero between 0 and PI
+    let phi = Math.atan2(-a, c); if (phi < 0) phi += PI; if (phi > PI) phi -= PI;
+    return clamp(phi, .02 * PI, .98 * PI);
+  }
   function listFrame(T, time, tl, st) {
     const L = tl.list, n = Math.max(1, WORK.length);
     const pos = (T - L.start - .25) / L.per;
+    // the project whose name the list shows (list.js works it out the same way): every card shows its work
     const k = clamp(Math.floor(pos), 0, n - 1);
     const fm = fieldMiddle();
     st.cam = { zoom: 1, x: fm[0], y: fm[1] };
+    // the change to the next project runs over a short stretch about the change of name, so a carousel shows one
+    // project's work all the rest of the way
+    let extra = 0, lift = 0, b = 0;
+    for (let c = 1; c < n; c++) {
+      const g = clamp((pos - c + .1) / .2);
+      extra += quint(g) * (2 * PI / RING.count) * 2; lift += Math.sin(PI * g);
+      if (g > 0 && g < 1) b = c;
+    }
     for (let j = 0; j < RING.count; j++) {
-      // the change from one project to the next is a wave around the ring: each card turns over and shows the next
-      let turned = 0, extra = 0, lift = 0;
-      for (let b = 1; b < n; b++) {
-        // the wave runs over a short stretch about the change of name, so a carousel shows one project's work all the
-        // rest of the way
-        const g = clamp((pos - b + .1) / .2);
-        const gj = sept((g - .45 * j / (RING.count - 1)) / .55);
-        turned += gj; extra += quint(g) * (2 * PI / RING.count) * 2; lift += Math.sin(PI * g);
-      }
-      const kk = clamp(Math.floor(turned + .5), 0, n - 1);
-      const it = ringItem(kk, j);
       const pose = ringPose(j, time, extra);
-      const w = ringCard, h = RING_H;
-      const q = qm(pose.q, qa(Y, PI * (turned + 1)));
-      st.cards.push({ key: 'r' + j, pic: it.pic, slug: WORK[kk]?.slug, at: add(pose.at, [0, lift * 60, 0]), q, w, h, bend: pose.bend, axis: 0, corner: .02, alpha: 1, shade: .4 });
+      const at = add(pose.at, [0, lift * 60, 0]);
+      // the turns already made, and the one under way: a wave round the ring (each card starts and ends a little after
+      // the one before), but every card is edge-on to the eye at the change of name, when its picture changes
+      let done = 0, turn = 0;
+      for (let c = 1; c < n; c++) {
+        const s = c - .1 + .05 * j / (RING.count - 1), e = s + .15;
+        if (pos >= e) { done++; continue; }
+        if (pos <= s || c !== b) continue;
+        const q0 = qm(pose.q, qa(Y, PI * (done + 1)));
+        const mid = sevenInv(edgeAt(at, q0) / PI);
+        const w = pos < c ? mid * (pos - s) / (c - s) : mid + (1 - mid) * (pos - c) / (e - c);
+        turn = PI * sept(w);
+      }
+      const it = ringItem(k, j);
+      const q = qm(pose.q, qa(Y, PI * (done + 1) + turn));
+      st.cards.push({ key: 'r' + j, pic: it.pic, slug: WORK[k]?.slug, at, q, w: ringCard, h: RING_H, bend: pose.bend, axis: 0, corner: .02, alpha: 1, shade: .4 });
     }
   }
 

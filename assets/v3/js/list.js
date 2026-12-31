@@ -124,7 +124,9 @@ export function createList(stage, { open, fields: withFields = true }) {
     const y = (1 - inn) * innerHeight * .6 - out * innerHeight * .7;
     root.style.setProperty('--ly', y.toFixed(1) + 'px');
     root.style.opacity = Math.min(1, inn * 1.5) * (1 - out);
-    const k = clamp(Math.floor((T - L.start - .25) / L.per), 0, n - 1);
+    // no name is shown as the current one once the carousel starts turning into the brands stack, whose cards are
+    // every project's
+    const k = L.release != null && T >= L.release ? -1 : clamp(Math.floor((T - L.start - .25) / L.per), 0, n - 1);
     setActive(k);
     const step = EDITING ? 1 : 1 - Math.exp(-dt * 3.2);
     for (const f of fields) {
