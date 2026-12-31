@@ -150,7 +150,8 @@ function frame(now) {
   const target = scrollY / vh;
   T = still ? target : T + (target - T) * (1 - Math.exp(-dt * 9));
   if (Math.abs(target - T) < .0004) T = target;
-  for (const s of scenes) s.update(T, time, dt, SLICE.get(s) || TL);
+  // a case page covers the scenes whole (opaque, fixed, at once): they rest under it, and their clips stop
+  if (!projectOpen) for (const s of scenes) s.update(T, time, dt, SLICE.get(s) || TL);
   nav.classList.toggle('on-dark', projectOpen ? cases.navDark() : T > TL.expand + .55 && T < TL.message - .7);
   ruler.draw(false, dt);
   gate.frame();

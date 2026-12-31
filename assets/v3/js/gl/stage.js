@@ -408,6 +408,14 @@ export function createStage(canvas, { still = false } = {}) {
   function rest() {
     for (const t of playing) if (frameNo - t.shown > 20) { t.el.pause(); playing.delete(t); }
   }
+  // When the cards stop being drawn at all (a case page over them, the tab hidden, the scenes scrolled past) rest()
+  // stops running with them, so a clock outside the frames stops every clip once no frame has come for a moment
+  let lastDraw = 0;
+  setInterval(() => {
+    if (!playing.size || performance.now() - lastDraw < 500) return;
+    for (const t of playing) t.el.pause();
+    playing.clear();
+  }, 500);
   let frameNo = 0;
   // Which clips play this frame: those on a card that is on the screen (inside its cut, if it has one) and big enough
   // to see, the biggest first, up to as many as the device decodes comfortably at once: the clips are about 560 x 420,
@@ -503,7 +511,7 @@ export function createStage(canvas, { still = false } = {}) {
   const wake = new Float32Array(32);
   // cards: [{ pic, at, q, w, h, bend, axis, flutter, phase, alpha, corner, haze, shade, tube, box }]
   function draw(cards, cam, fx) {
-    frameNo++;
+    frameNo++; lastDraw = performance.now();
     if (frameNo % 15 === 0) rest();
     const cw = canvas.width, ch = canvas.height;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
