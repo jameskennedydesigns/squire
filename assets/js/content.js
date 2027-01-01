@@ -1,4 +1,4 @@
-/* Content overrides — applied from the Site Editor on 2026-12-21.
+/* Content overrides — applied from the Site Editor on 2027-01-01.
    Replace this whole file with the one the editor exports.
    Empty = the site shows its built-in defaults. */
 window.CONTENT = {
@@ -236,20 +236,21 @@ window.CONTENT = {
           "challenge": "In the aftermath of Hurricane Dorian in 2019, the need for more resilient building in The Bahamas was immediate. Partanna brought a material innovation to that challenge: a patented alternative to Portland cement designed to absorb atmospheric carbon dioxide. The company needed a brand that could explain the science, earn the confidence of builders, and express its belief that development could support a healthier planet.",
           "credits": "James Kennedy — Head of Brand, 2022–2025. In collaboration with Partanna’s founders, scientific team, and wider organization.",
           "gallery1": "assets/img/project-partanna-gallery1.jpg",
-          "gallery2": "assets/img/project-partanna-gallery2.jpg",
-          "gallery3": "assets/img/project-partanna-gallery3.jpg",
-          "gallery4": "assets/img/project-partanna-gallery4.mp4",
+          "gallery10": "assets/img/project-partanna-gallery10.png",
+          "gallery2": "assets/img/project-partanna-gallery2.mp4",
+          "gallery3": "assets/img/project-partanna-gallery3.mp4",
+          "gallery4": "assets/img/project-partanna-gallery4.jpg",
           "gallery5": "assets/img/project-partanna-gallery5.jpg",
           "gallery6": "assets/img/project-partanna-gallery6.png",
-          "gallery7": "assets/img/project-partanna-gallery7.mp4",
-          "gallery8": "assets/img/project-partanna-gallery4.mp4",
+          "gallery7": "assets/img/project-partanna-gallery7.jpg",
+          "gallery8": "assets/img/project-partanna-gallery8.mp4",
           "galleryCount": "8",
-          "image3": "assets/img/project-partanna-image3.mp4",
           "image4": "assets/img/project-partanna-image4.jpg",
           "image5": "assets/img/project-partanna-image5.jpg",
-          "layout": "stagger,pair,full,stagger",
+          "layout": "stagger,pair,full,pair,full,full",
           "liveUrl": "https://partanna.com",
           "more": "## The ocean chapter\nPartanna Labs explored how the material could serve as a substrate for coral restoration in the Caribbean. The work evolved into Partanna Oceans, with a focus on coral, coast, and desalination. The brand story expanded with it: from how people build on land to how material innovation might support marine environments. Publicly announced coral restoration partnerships gave that direction a concrete context; desalination applications remained an area of research and development.\n\n## Company milestone\nIn May 2023, Partanna announced $12 million in pre-seed financing. The company’s subsequent visibility and expansion provide context for the engagement; the funding is a company milestone.",
+          "order": "gallery1,gallery2,gallery3,gallery4,gallery5,gallery6,gallery7,gallery8,image4,image5,gallery10",
           "outcome": "The work gave Partanna a coherent identity and digital story that connected material science with a practical proposition for builders. My role grew into a multi-year engagement as the company moved toward commercialization and explored applications beyond construction.",
           "outcome2": "The engagement later encompassed the expanding story of Partanna Labs and Partanna Oceans, connecting the material’s potential with coral restoration, coastal applications, and desalination. That broader narrative made room for conversations with climate investors in Riyadh and Dubai about brine and marine habitats.",
           "refs": "## Selected public coverage\nTechCrunch, May 3, 2023: https://techcrunch.com/2023/05/03/partanna-concrete-startup-climate-tech/\nFast Company, September 18, 2023: https://www.fastcompany.com/90953362/why-lakers-legend-rick-fox-is-pivoting-to-sustainable-cement\n\n## Material and ocean applications\nMaterial and patents: https://partanna.com/our-products\nDesalination research: https://partanna.com/desalination\nCoral restoration partnership: https://partanna.com/news-hub/carbon-negative-concrete-partanna-and-ocean-revives-coral-reef-restoration-partnership",
